@@ -1,30 +1,20 @@
 package ops
 
 import (
-	"gophprofile/internal/shared/broker"
-	"gophprofile/internal/shared/db/conn"
-	"gophprofile/internal/shared/s3"
+	"gophprofile/internal/server/service"
 	"log/slog"
 )
 
+const labelOps = "Handler.Ops"
+
 type Handler struct {
-	db     *conn.DB
-	s3     *s3.Client
-	broker *broker.Broker
-	log    *slog.Logger
-}
-type Prop struct {
-	DB     *conn.DB
-	S3     *s3.Client
-	Broker *broker.Broker
-	Logger *slog.Logger
+	service *service.HealthService
+	log     *slog.Logger
 }
 
-func NewHandler(prop Prop) *Handler {
+func NewHandler(service *service.HealthService, log *slog.Logger) *Handler {
 	return &Handler{
-		db:     prop.DB,
-		s3:     prop.S3,
-		broker: prop.Broker,
-		log:    prop.Logger,
+		service: service,
+		log:     log,
 	}
 }

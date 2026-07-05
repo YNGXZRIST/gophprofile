@@ -7,6 +7,7 @@ import (
 	"gophprofile/internal/server/handler/ops"
 	"gophprofile/internal/server/handler/web"
 	"gophprofile/internal/server/route"
+	"gophprofile/internal/server/service"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/errors/labelerrors"
@@ -91,7 +92,7 @@ func (d *appDeps) initServer() (*http.Server, error) {
 	router, err := route.New(
 		route.WithAPIV1(v1.NewHandler()),
 		route.WithWeb(web.NewHandler()),
-		route.WithOps(ops.NewHandler(ops.Prop{DB: d.db, S3: d.s3, Broker: d.broker, Logger: d.log})),
+		route.WithOps(ops.NewHandler(d.initHealthService(), d.log)),
 	)
 	if err != nil {
 		return nil, labelerrors.NewLabelError(labelApp+".InitServer", err)
@@ -100,4 +101,12 @@ func (d *appDeps) initServer() (*http.Server, error) {
 		Addr:    d.cfg.ServerAddr,
 		Handler: router,
 	}, nil
+}
+func (d *appDeps) initHealthService() *service.HealthService {
+	return service.NewHealthService(service.HealthProp{
+		DB:     d.db,
+		S3:     d.s3,
+		Broker: d.broker,
+		Log:    d.log,
+	})
 }

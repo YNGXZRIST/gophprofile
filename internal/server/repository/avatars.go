@@ -10,8 +10,8 @@ import (
 	"gophprofile/internal/shared/errors/labelerrors"
 )
 
-const avatarsGetByUserQuery = `SELECT id,user_id,file_name,mime_type,size_bytes,s3_key,thumbnail_s3_keys,upload_status,processing_status,created_at,updated_at FROM avatars WHERE user_id = $1 AND deleted_at IS NULL`
-const avatarsGetByIdQuery = `SELECT id,user_id,file_name,mime_type,size_bytes,s3_key,thumbnail_s3_keys,upload_status,processing_status,created_at,updated_at FROM avatars WHERE id = $1 AND deleted_at IS NULL`
+const avatarsGetByUserQuery = `SELECT id,user_id,file_name,mime_type,size_bytes,s3_key,thumbnail_s3_keys,upload_status,processing_status,created_at,updated_at,width,height FROM avatars WHERE user_id = $1 AND deleted_at IS NULL`
+const avatarsGetByIdQuery = `SELECT id,user_id,file_name,mime_type,size_bytes,s3_key,thumbnail_s3_keys,upload_status,processing_status,created_at,updated_at,width,height FROM avatars WHERE id = $1 AND deleted_at IS NULL`
 const avatarsAddQuery = `INSERT INTO avatars (user_id,file_name,mime_type,size_bytes,s3_key,thumbnail_s3_keys,upload_status,processing_status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,created_at,updated_at`
 const avatarsDeleteQuery = `UPDATE avatars SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`
 
@@ -99,6 +99,8 @@ func scanAvatar(s scanner) (domain.Avatar, error) {
 		&avatar.ProcessingStatus,
 		&avatar.CreatedAt,
 		&avatar.UpdatedAt,
+		&avatar.Width,
+		&avatar.Height,
 	)
 	if err != nil {
 		return domain.Avatar{}, err

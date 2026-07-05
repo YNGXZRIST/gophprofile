@@ -13,6 +13,9 @@ const (
 	StatusReady     = "ready"
 )
 
+// MaxAvatarSize is the maximum allowed size of an uploaded avatar in bytes.
+const MaxAvatarSize = 10 << 20
+
 type Avatar struct {
 	ID               string
 	UserID           string
@@ -23,6 +26,8 @@ type Avatar struct {
 	ThumbnailKeys    ThumbnailKeys
 	UploadStatus     string
 	ProcessingStatus string
+	Width            *int
+	Height           *int
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	DeletedAt        *time.Time

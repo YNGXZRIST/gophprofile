@@ -15,15 +15,18 @@ const (
 
 type Avatar struct {
 	ID               string
-	UserId           string
+	UserID           string
 	FileName         string
 	MimeType         string
 	SizeBytes        int64
 	KeyS3            string
-	ThumbnailKeyS3   string
+	ThumbnailKeys    ThumbnailKeys
 	UploadStatus     string
 	ProcessingStatus string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
-	DeletedAt        time.Time
+	DeletedAt        *time.Time
 }
+
+// ThumbnailKeys maps a thumbnail size label to its object key in S3.
+type ThumbnailKeys map[string]string

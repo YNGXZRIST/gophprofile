@@ -6,6 +6,7 @@ import (
 	v1 "gophprofile/internal/server/handler/api/v1"
 	"gophprofile/internal/server/handler/ops"
 	"gophprofile/internal/server/handler/web"
+	"gophprofile/internal/server/repository"
 	"gophprofile/internal/server/route"
 	"gophprofile/internal/server/service"
 	"gophprofile/internal/shared/broker"
@@ -89,9 +90,10 @@ func initBroker(url string) (*broker.Broker, error) {
 	return br, nil
 }
 func (d *appDeps) initServer() (*http.Server, error) {
+	avatarService := d.initAvatarService()
 	router, err := route.New(
-		route.WithAPIV1(v1.NewHandler()),
-		route.WithWeb(web.NewHandler()),
+		route.WithAPIV1(v1.NewHandler(avatarService)),
+		route.WithWeb(web.NewHandler(avatarService)),
 		route.WithOps(ops.NewHandler(d.initHealthService(), d.log)),
 	)
 	if err != nil {
@@ -109,4 +111,16 @@ func (d *appDeps) initHealthService() *service.HealthService {
 		Broker: d.broker,
 		Log:    d.log,
 	})
+}
+func (d *appDeps) initAvatarService() *service.AvatarService {
+	repo := d.initAvatarRepository()
+	return service.NewAvatarService(service.AvatarProp{
+		Repository: repo,
+		S3:         d.s3,
+		Broker:     d.broker,
+		Log:        d.log,
+	})
+}
+func (d *appDeps) initAvatarRepository() *repository.AvatarRepository {
+	return repository.NewAvatarRepository(d.db)
 }

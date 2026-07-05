@@ -3,6 +3,7 @@ package v1
 import (
 	"gophprofile/internal/server/handler/api/v1/avatars"
 	"gophprofile/internal/server/handler/api/v1/users"
+	"gophprofile/internal/server/service"
 )
 
 type Handler struct {
@@ -10,9 +11,9 @@ type Handler struct {
 	users   *users.Handler
 }
 
-func NewHandler() *Handler {
+func NewHandler(serv *service.AvatarService) *Handler {
 	return &Handler{
-		avatars: avatars.NewHandler(),
-		users:   users.NewHandler(),
+		avatars: avatars.NewHandler(serv),
+		users:   users.NewHandler(serv),
 	}
 }

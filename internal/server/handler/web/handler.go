@@ -1,12 +1,25 @@
 package web
 
-import "net/http"
+import (
+	"context"
+	"io"
+	"net/http"
 
-type Handler struct {
+	"gophprofile/internal/domain"
+)
+
+// Service is the narrow set of avatar operations the web handler needs.
+type Service interface {
+	Upload(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error)
+	ListUserAvatars(ctx context.Context, userID string) ([]domain.Avatar, error)
 }
 
-func NewHandler() *Handler {
-	return &Handler{}
+type Handler struct {
+	svc Service
+}
+
+func NewHandler(svc Service) *Handler {
+	return &Handler{svc: svc}
 }
 
 func (h *Handler) Routes() http.Handler {

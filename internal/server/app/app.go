@@ -38,7 +38,11 @@ func Bootstrap(opts ...Option) (_ *App, err error) {
 	if err = d.migrate(); err != nil {
 		return nil, fmt.Errorf("failed execute migrations:%w", err)
 	}
-	return &App{deps: d}, nil
+	server, errS := d.initServer()
+	if errS != nil {
+		return nil, fmt.Errorf("failed to initialize server:%w", errS)
+	}
+	return &App{deps: d, server: server}, nil
 
 }
 func (a *App) Start() error {

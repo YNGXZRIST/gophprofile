@@ -74,3 +74,13 @@ func (s *Client) Download(ctx context.Context, bucketName, objectKey string) ([]
 
 	return buf.Bytes(), nil
 }
+func (s *Client) Ping(ctx context.Context) error {
+	_, err := s.client.ListBucketsWithContext(ctx, &s3.ListBucketsInput{})
+	if err != nil {
+		return labelerrors.NewLabelError(
+			LabelS3+"Ping.ListBucketsWithContext",
+			fmt.Errorf("minio storage is unreachable or bad credentials: %w", err),
+		)
+	}
+	return nil
+}

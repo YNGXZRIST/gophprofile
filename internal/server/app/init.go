@@ -3,13 +3,17 @@ package app
 import (
 	"fmt"
 	"gophprofile/internal/server/config"
-	"gophprofile/internal/server/handler"
+	v1 "gophprofile/internal/server/handler/api/v1"
+	"gophprofile/internal/server/handler/ops"
+	"gophprofile/internal/server/handler/web"
+	"gophprofile/internal/server/route"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"gophprofile/internal/shared/s3"
 	"gophprofile/migrations"
 	"log/slog"
+	"net/http"
 	"os"
 )
 
@@ -83,7 +87,17 @@ func initBroker(url string) (*broker.Broker, error) {
 	}
 	return br, nil
 }
-func initServer() {
-	h := handler.NewHandler()
-
+func (d *appDeps) initServer() (*http.Server, error) {
+	router, err := route.New(
+		route.WithAPIV1(v1.NewHandler()),
+		route.WithWeb(web.NewHandler()),
+		route.WithOps(ops.NewHandler(ops.Prop{DB: d.db, S3: d.s3, Broker: d.broker, Logger: d.log})),
+	)
+	if err != nil {
+		return nil, labelerrors.NewLabelError(labelApp+".InitServer", err)
+	}
+	return &http.Server{
+		Addr:    d.cfg.ServerAddr,
+		Handler: router,
+	}, nil
 }

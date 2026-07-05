@@ -11,8 +11,6 @@ type Broker struct {
 	conn    *amqp.Connection
 	channel *amqp.Channel
 }
-type Config struct {
-}
 
 func NewBroker(url string) (*Broker, error) {
 	conn, err := amqp.Dial(url)
@@ -40,4 +38,11 @@ func (b *Broker) Close() error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+func (b *Broker) Ping() error {
+	isClosed := b.conn.IsClosed()
+	if isClosed {
+		return errors.New("connection is already closed")
+	}
+	return nil
 }

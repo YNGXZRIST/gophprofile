@@ -1,0 +1,10 @@
+.git
+.gitignore
+.idea
+.env
+.env.*
+docker-compose.yml
+docker/Dockerfile
+tmp
+bin
+*.log

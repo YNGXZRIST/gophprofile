@@ -1,18 +1,33 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"gophprofile/internal/server/app"
 	"log"
-	"net/http"
+	"os/signal"
+	"syscall"
 )
 
 func main() {
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(w, "Avatar Service is running!")
-	})
-
-	log.Println("Starting server on :8080")
-	if err := http.ListenAndServe(":8080", nil); err != nil {
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		syscall.SIGINT,
+		syscall.SIGTERM,
+		syscall.SIGQUIT,
+	)
+	defer stop()
+	a, err := run(ctx)
+	if err != nil {
 		log.Fatal(err)
 	}
+	_ = a
+}
+
+func run(ctx context.Context) (*app.App, error) {
+	a, err := app.Bootstrap(app.WithConfig())
+	if err != nil {
+		return nil, fmt.Errorf("bootstrap: %w", err)
+	}
+	return a, nil
 }

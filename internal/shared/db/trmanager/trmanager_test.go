@@ -3,7 +3,7 @@ package trmanager
 import (
 	"context"
 	"errors"
-	"gophprofile/internal/server/db/conn"
+	"gophprofile/internal/shared/db/conn"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"

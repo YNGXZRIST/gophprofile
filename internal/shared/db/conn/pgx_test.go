@@ -2,7 +2,7 @@ package conn
 
 import (
 	"errors"
-	"gophprofile/internal/server/db/retryable"
+	"gophprofile/internal/shared/db/retryable"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"

@@ -4,7 +4,7 @@ package trmanager
 import (
 	"context"
 	"database/sql"
-	"gophprofile/internal/server/db/conn"
+	"gophprofile/internal/shared/db/conn"
 )
 
 // Querier describes minimal DB methods used by repositories.

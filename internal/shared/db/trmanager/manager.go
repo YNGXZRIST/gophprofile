@@ -3,8 +3,8 @@ package trmanager
 import (
 	"context"
 	"database/sql"
-	"gophprofile/internal/server/db/conn"
-	"gophprofile/internal/server/db/retryable"
+	"gophprofile/internal/shared/db/conn"
+	"gophprofile/internal/shared/db/retryable"
 )
 
 // Manager coordinates transactional execution.

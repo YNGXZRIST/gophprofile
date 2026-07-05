@@ -5,7 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"gophprofile/internal/server/db/retryable"
+	"gophprofile/internal/shared/db/retryable"
 	"gophprofile/internal/shared/errors/labelerrors"
 
 	_ "github.com/jackc/pgx/v5/stdlib"

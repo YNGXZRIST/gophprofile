@@ -3,7 +3,7 @@ package retryable
 
 import (
 	"context"
-	"gophprofile/internal/server/db/pgerrors"
+	"gophprofile/internal/shared/db/pgerrors"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"time"
 )

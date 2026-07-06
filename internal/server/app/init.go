@@ -121,7 +121,6 @@ func (d *appDeps) initAvatarService() *service.AvatarService {
 		Repository: repo,
 		Outbox:     outbox,
 		S3:         d.s3,
-		Broker:     d.broker,
 		Log:        d.log,
 		TxManager:  txManager,
 	})

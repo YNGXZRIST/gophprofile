@@ -14,6 +14,8 @@ const avatarsGetByUserQuery = `SELECT id,user_id,file_name,mime_type,size_bytes,
 const avatarsGetByIdQuery = `SELECT id,user_id,file_name,mime_type,size_bytes,s3_key,thumbnail_s3_keys,upload_status,processing_status,created_at,updated_at,width,height FROM avatars WHERE id = $1 AND deleted_at IS NULL`
 const avatarsAddQuery = `INSERT INTO avatars (user_id,file_name,mime_type,size_bytes,s3_key,thumbnail_s3_keys,upload_status,processing_status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,created_at,updated_at`
 const avatarsDeleteQuery = `UPDATE avatars SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`
+const avatarsSetProcessedQuery = `UPDATE avatars SET width = $1, height = $2, thumbnail_s3_keys = $3, processing_status = $4, updated_at = NOW() WHERE id = $5 AND deleted_at IS NULL`
+const avatarsSetStatusQuery = `UPDATE avatars SET processing_status = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`
 
 type AvatarRepository struct {
 	base
@@ -59,6 +61,40 @@ func (a *AvatarRepository) Add(ctx context.Context, avatar *domain.Avatar) error
 
 func (a *AvatarRepository) Get(ctx context.Context, id string) (*domain.Avatar, error) {
 	return a.getOne(ctx, labelRepository+".Avatar.Get", avatarsGetByIdQuery, id)
+}
+
+func (a *AvatarRepository) SetProcessed(ctx context.Context, id string, width, height int, thumbnails domain.ThumbnailKeys) error {
+	data, err := json.Marshal(thumbnails)
+	if err != nil {
+		return labelerrors.NewLabelError(labelRepository+".Avatar.SetProcessed.Thumbnails", err)
+	}
+	res, err := a.q(ctx).ExecContext(ctx, avatarsSetProcessedQuery, width, height, data, domain.StatusSuccess, id)
+	if err != nil {
+		return labelerrors.NewLabelError(labelRepository+".Avatar.SetProcessed", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return labelerrors.NewLabelError(labelRepository+".Avatar.SetProcessed.Rows", err)
+	}
+	if affected == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (a *AvatarRepository) SetStatus(ctx context.Context, id, status string) error {
+	res, err := a.q(ctx).ExecContext(ctx, avatarsSetStatusQuery, status, id)
+	if err != nil {
+		return labelerrors.NewLabelError(labelRepository+".Avatar.SetStatus", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return labelerrors.NewLabelError(labelRepository+".Avatar.SetStatus.Rows", err)
+	}
+	if affected == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 func (a *AvatarRepository) Delete(ctx context.Context, id string) error {

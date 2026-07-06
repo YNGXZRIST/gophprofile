@@ -112,9 +112,18 @@ func (b *Broker) PublishJSON(ctx context.Context, queue string, payload any) err
 	if err != nil {
 		return labelerrors.NewLabelError(labelBroker+".PublishJSON.Marshal", err)
 	}
+	return b.PublishRaw(ctx, queue, body)
+}
+
+// PublishRaw publishes an already-serialized body to the direct exchange bound to the queue.
+func (b *Broker) PublishRaw(ctx context.Context, queue string, body []byte) error {
 	return b.PublishWithContext(ctx, ExchangeName(queue), queue, false, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent,
 		ContentType:  ContentTypeJson,
 		Body:         body,
 	})
+}
+
+func (b *Broker) Consume(queue string) (<-chan amqp.Delivery, error) {
+	return b.channel.Consume(queue, "", false, false, false, false, nil)
 }

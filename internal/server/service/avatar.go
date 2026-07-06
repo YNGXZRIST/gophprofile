@@ -6,9 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"gophprofile/internal/domain"
-	"gophprofile/internal/repository"
 	"gophprofile/internal/shared/broker"
-	"gophprofile/internal/shared/db/trmanager"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"gophprofile/internal/shared/s3"
 	"io"
@@ -16,27 +14,24 @@ import (
 )
 
 type AvatarService struct {
-	repository *repository.AvatarRepository
-	outbox     *repository.OutboxRepository
-	s3         *s3.Client
-	broker     *broker.Broker
+	repository avatarRepository
+	outbox     outboxRepository
+	s3         storage
 	log        *slog.Logger
-	txManager  *trmanager.Manager
+	txManager  txManager
 }
 type AvatarProp struct {
-	Repository *repository.AvatarRepository
-	Outbox     *repository.OutboxRepository
-	S3         *s3.Client
-	Broker     *broker.Broker
+	Repository avatarRepository
+	Outbox     outboxRepository
+	S3         storage
 	Log        *slog.Logger
-	TxManager  *trmanager.Manager
+	TxManager  txManager
 }
 
 func NewAvatarService(prop AvatarProp) *AvatarService {
 	return &AvatarService{
 		repository: prop.Repository,
 		s3:         prop.S3,
-		broker:     prop.Broker,
 		log:        prop.Log,
 		txManager:  prop.TxManager,
 		outbox:     prop.Outbox,
@@ -77,6 +72,7 @@ func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType s
 	if err = s.s3.Upload(ctx, s3.AvatarsBucket, objectKey, body); err != nil {
 		return nil, labelerrors.NewLabelError("Avatar.Upload", err)
 	}
+	avatar.UploadStatus = domain.StatusReady
 
 	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
 

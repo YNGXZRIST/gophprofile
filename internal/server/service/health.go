@@ -2,9 +2,6 @@ package service
 
 import (
 	"context"
-	"gophprofile/internal/shared/broker"
-	"gophprofile/internal/shared/db/conn"
-	"gophprofile/internal/shared/s3"
 	"log/slog"
 )
 
@@ -13,16 +10,24 @@ const (
 	statusError = "error"
 )
 
+type pinger interface {
+	Ping() error
+}
+
+type contextPinger interface {
+	Ping(ctx context.Context) error
+}
+
 type HealthService struct {
-	db     *conn.DB
-	s3     *s3.Client
-	broker *broker.Broker
+	db     pinger
+	s3     contextPinger
+	broker pinger
 	log    *slog.Logger
 }
 type HealthProp struct {
-	DB     *conn.DB
-	S3     *s3.Client
-	Broker *broker.Broker
+	DB     pinger
+	S3     contextPinger
+	Broker pinger
 	Log    *slog.Logger
 }
 

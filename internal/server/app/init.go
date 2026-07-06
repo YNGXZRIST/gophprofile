@@ -87,7 +87,19 @@ func initBroker(url string) (*broker.Broker, error) {
 	if err != nil {
 		return nil, labelerrors.NewLabelError(labelApp+".InitBroker", fmt.Errorf("error creating broker: %w", err))
 	}
+	err = declareQueue(br)
+	if err != nil {
+		return nil, labelerrors.NewLabelError(labelApp+".InitBroker", fmt.Errorf("error declare queue: %w", err))
+	}
 	return br, nil
+}
+func declareQueue(br *broker.Broker) error {
+	for _, name := range []string{broker.AvatarsExchangeName + ".thumbnails", broker.AvatarsExchangeName + ".deletions"} {
+		if err := br.DeclareQueue(name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 func (d *appDeps) initServer() (*http.Server, error) {
 	avatarService := d.initAvatarService()

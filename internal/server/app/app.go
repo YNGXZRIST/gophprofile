@@ -48,9 +48,9 @@ func Bootstrap(opts ...Option) (_ *App, err error) {
 func (a *App) Start() error {
 	return a.server.ListenAndServe()
 }
-func (a *App) Shutdown() error {
+func (a *App) Shutdown(ctx context.Context) error {
 	var errs []error
-	if err := a.server.Shutdown(context.Background()); err != nil {
+	if err := a.server.Shutdown(ctx); err != nil {
 		errs = append(errs, err)
 	}
 	if err := a.deps.broker.Close(); err != nil {

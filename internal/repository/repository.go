@@ -33,13 +33,13 @@ func queryRows[T any](ctx context.Context, q trmanager.Querier, label, query str
 
 	var out []T
 	for rows.Next() {
-		v, err := scan(rows)
-		if err != nil {
-			return nil, labelerrors.NewLabelError(label+".Scan", err)
+		v, errScan := scan(rows)
+		if errScan != nil {
+			return nil, labelerrors.NewLabelError(label+".Scan", errScan)
 		}
 		out = append(out, v)
 	}
-	if err := rows.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		return nil, labelerrors.NewLabelError(label+".Rows", err)
 	}
 	return out, nil

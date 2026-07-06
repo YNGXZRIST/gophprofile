@@ -2,15 +2,16 @@ package app
 
 import (
 	"fmt"
+	"gophprofile/internal/repository"
 	"gophprofile/internal/server/config"
 	v1 "gophprofile/internal/server/handler/api/v1"
 	"gophprofile/internal/server/handler/ops"
 	"gophprofile/internal/server/handler/web"
-	"gophprofile/internal/server/repository"
 	"gophprofile/internal/server/route"
 	"gophprofile/internal/server/service"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/db/conn"
+	"gophprofile/internal/shared/db/trmanager"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"gophprofile/internal/shared/s3"
 	"gophprofile/migrations"
@@ -87,19 +88,7 @@ func initBroker(url string) (*broker.Broker, error) {
 	if err != nil {
 		return nil, labelerrors.NewLabelError(labelApp+".InitBroker", fmt.Errorf("error creating broker: %w", err))
 	}
-	err = declareQueue(br)
-	if err != nil {
-		return nil, labelerrors.NewLabelError(labelApp+".InitBroker", fmt.Errorf("error declare queue: %w", err))
-	}
 	return br, nil
-}
-func declareQueue(br *broker.Broker) error {
-	for _, name := range []string{broker.AvatarsExchangeName + ".thumbnails", broker.AvatarsExchangeName + ".deletions"} {
-		if err := br.DeclareQueue(name); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 func (d *appDeps) initServer() (*http.Server, error) {
 	avatarService := d.initAvatarService()
@@ -126,13 +115,23 @@ func (d *appDeps) initHealthService() *service.HealthService {
 }
 func (d *appDeps) initAvatarService() *service.AvatarService {
 	repo := d.initAvatarRepository()
+	outbox := d.initOutboxRepository()
+	txManager := d.initTransactionManager()
 	return service.NewAvatarService(service.AvatarProp{
 		Repository: repo,
+		Outbox:     outbox,
 		S3:         d.s3,
 		Broker:     d.broker,
 		Log:        d.log,
+		TxManager:  txManager,
 	})
 }
 func (d *appDeps) initAvatarRepository() *repository.AvatarRepository {
 	return repository.NewAvatarRepository(d.db)
+}
+func (d *appDeps) initOutboxRepository() *repository.OutboxRepository {
+	return repository.NewOutboxRepository(d.db)
+}
+func (d *appDeps) initTransactionManager() *trmanager.Manager {
+	return trmanager.NewManager(d.db)
 }

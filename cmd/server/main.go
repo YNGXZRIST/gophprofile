@@ -7,6 +7,7 @@ import (
 	"log"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 func main() {
@@ -17,18 +18,31 @@ func main() {
 		syscall.SIGQUIT,
 	)
 	defer stop()
-	a, err := run(ctx)
+	a, err := run()
 	if err != nil {
 		log.Fatal(err)
 	}
 	err = a.Start()
+
 	if err != nil {
 		log.Fatal(err)
 	}
-	_ = a
+
+	<-ctx.Done()
+
+	log.Println("shutting down application...")
+	ctxShutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if errShutdown := a.Shutdown(ctxShutdown); errShutdown != nil {
+		log.Printf("shutdown error: %v", errShutdown)
+	}
+
+	log.Println("application stopped")
+
 }
 
-func run(ctx context.Context) (*app.App, error) {
+func run() (*app.App, error) {
 	a, err := app.Bootstrap(app.WithConfig())
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)

@@ -6,8 +6,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"gophprofile/internal/domain"
-	"gophprofile/internal/server/repository"
+	"gophprofile/internal/repository"
 	"gophprofile/internal/shared/broker"
+	"gophprofile/internal/shared/db/trmanager"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"gophprofile/internal/shared/s3"
 	"io"
@@ -16,15 +17,19 @@ import (
 
 type AvatarService struct {
 	repository *repository.AvatarRepository
+	outbox     *repository.OutboxRepository
 	s3         *s3.Client
 	broker     *broker.Broker
 	log        *slog.Logger
+	txManager  *trmanager.Manager
 }
 type AvatarProp struct {
 	Repository *repository.AvatarRepository
+	Outbox     *repository.OutboxRepository
 	S3         *s3.Client
 	Broker     *broker.Broker
 	Log        *slog.Logger
+	TxManager  *trmanager.Manager
 }
 
 func NewAvatarService(prop AvatarProp) *AvatarService {
@@ -33,6 +38,8 @@ func NewAvatarService(prop AvatarProp) *AvatarService {
 		s3:         prop.S3,
 		broker:     prop.Broker,
 		log:        prop.Log,
+		txManager:  prop.TxManager,
+		outbox:     prop.Outbox,
 	}
 }
 
@@ -45,16 +52,18 @@ var allowedMimeTypes = map[string]bool{
 
 // Upload stores the original file in S3 and persists a new avatar record for the user.
 func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
-	if size > domain.MaxAvatarSize {
-		return nil, domain.ErrFileTooLarge
+	err := validateAvatar(mimeType, size)
+
+	if err != nil {
+		return nil, err
 	}
-	if !allowedMimeTypes[mimeType] {
-		return nil, domain.ErrInvalidContentType
-	}
+
 	objectKey, err := newObjectKey(userID, fileName)
+
 	if err != nil {
 		return nil, labelerrors.NewLabelError("Avatar.Upload.Key", err)
 	}
+
 	avatar := &domain.Avatar{
 		UserID:           userID,
 		FileName:         fileName,
@@ -64,13 +73,37 @@ func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType s
 		UploadStatus:     domain.StatusUploading,
 		ProcessingStatus: domain.StatusPending,
 	}
+
 	if err = s.s3.Upload(ctx, s3.AvatarsBucket, objectKey, body); err != nil {
 		return nil, labelerrors.NewLabelError("Avatar.Upload", err)
 	}
-	if err = s.repository.Add(ctx, avatar); err != nil {
-		return nil, err
+
+	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
+
+		if err = s.repository.Add(ctx, avatar); err != nil {
+			return err
+		}
+
+		return s.outbox.Add(ctx, broker.AvatarsThumbnailsQueueName, &broker.AvatarUploadEvent{
+			AvatarID: avatar.ID,
+			UserID:   avatar.UserID,
+			S3Key:    avatar.KeyS3,
+		})
+	})
+
+	if err != nil {
+		return nil, labelerrors.NewLabelError("Avatar.Upload.Tx", err)
 	}
 	return avatar, nil
+}
+func validateAvatar(mimeType string, size int64) error {
+	if size > domain.MaxAvatarSize {
+		return domain.ErrFileTooLarge
+	}
+	if !allowedMimeTypes[mimeType] {
+		return domain.ErrInvalidContentType
+	}
+	return nil
 }
 
 // Get returns a single avatar by its id.
@@ -89,17 +122,28 @@ func (s *AvatarService) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+
+	s3keys := make([]string, 0, len(avatar.ThumbnailKeys)+1)
 	if avatar.KeyS3 != "" {
-		if err = s.s3.Delete(ctx, s3.AvatarsBucket, avatar.KeyS3); err != nil {
+		s3keys = append(s3keys, avatar.KeyS3)
+	}
+	for _, v := range avatar.ThumbnailKeys {
+		s3keys = append(s3keys, v)
+	}
+
+	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
+		if err = s.repository.Delete(ctx, id); err != nil {
 			return err
 		}
+		return s.outbox.Add(ctx, broker.AvatarsDeletionsQueueName, &broker.AvatarDeleteEvent{
+			AvatarID: avatar.ID,
+			S3Keys:   s3keys,
+		})
+	})
+	if err != nil {
+		return labelerrors.NewLabelError("Avatar.Delete.Tx", err)
 	}
-	for _, key := range avatar.ThumbnailKeys {
-		if err = s.s3.Delete(ctx, s3.AvatarsBucket, key); err != nil {
-			return err
-		}
-	}
-	return s.repository.Delete(ctx, id)
+	return nil
 }
 
 // GetUserAvatar returns the current avatar of the user.

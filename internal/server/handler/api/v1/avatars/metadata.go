@@ -2,10 +2,10 @@ package avatars
 
 import (
 	"errors"
+	"gophprofile/internal/domain"
+	"gophprofile/internal/server/handler/httpx"
 	"net/http"
 	"time"
-
-	"gophprofile/internal/domain"
 )
 
 type dimensions struct {
@@ -31,23 +31,14 @@ type metadataResponse struct {
 }
 
 func (h *Handler) Metadata(w http.ResponseWriter, r *http.Request) {
-	userID := r.Header.Get("X-User-ID")
-	if len(userID) == 0 {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
 	id := r.PathValue("id")
 	avatar, err := h.svc.Metadata(r.Context(), id)
 	if errors.Is(err, domain.ErrNotFound) {
-		writeJSON(w, http.StatusNotFound, errorResponse{Error: "Avatar not found"})
+		httpx.WriteJSON(w, http.StatusNotFound, errorResponse{Error: httpx.AvatarNotFound})
 		return
 	}
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	if avatar.UserID != userID {
-		writeJSON(w, http.StatusNotFound, errorResponse{Error: "Avatar not found"})
 		return
 	}
 
@@ -56,7 +47,7 @@ func (h *Handler) Metadata(w http.ResponseWriter, r *http.Request) {
 		thumbnails = append(thumbnails, thumbnail{Size: size, URL: key})
 	}
 
-	writeJSON(w, http.StatusOK, metadataResponse{
+	httpx.WriteJSON(w, http.StatusOK, metadataResponse{
 		ID:         avatar.ID,
 		UserID:     avatar.UserID,
 		FileName:   avatar.FileName,

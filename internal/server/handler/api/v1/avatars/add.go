@@ -1,12 +1,11 @@
 package avatars
 
 import (
-	"encoding/json"
 	"errors"
+	"gophprofile/internal/domain"
+	"gophprofile/internal/server/handler/httpx"
 	"net/http"
 	"time"
-
-	"gophprofile/internal/domain"
 )
 
 type addResponse struct {
@@ -26,11 +25,11 @@ type errorResponse struct {
 func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	userID := r.Header.Get("X-User-ID")
 	if len(userID) == 0 {
-		w.WriteHeader(http.StatusUnauthorized)
+		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.MissingXUserID})
 		return
 	}
 	if err := r.ParseMultipartForm(domain.MaxAvatarSize); err != nil {
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "Invalid request"})
+		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.InvalidRequest})
 		return
 	}
 	file, header, err := r.FormFile("file")
@@ -38,7 +37,7 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 		file, header, err = r.FormFile("image")
 	}
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "Invalid request", Details: "file is required"})
+		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.InvalidRequest, Details: "file is required"})
 		return
 	}
 	defer file.Close()
@@ -47,17 +46,17 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	avatar, err := h.svc.Upload(r.Context(), userID, header.Filename, mimeType, header.Size, file)
 	switch {
 	case errors.Is(err, domain.ErrFileTooLarge):
-		writeJSON(w, http.StatusRequestEntityTooLarge, errorResponse{Error: "File too large", MaxSize: domain.MaxAvatarSize})
+		httpx.WriteJSON(w, http.StatusRequestEntityTooLarge, errorResponse{Error: "File too large", MaxSize: domain.MaxAvatarSize})
 		return
 	case errors.Is(err, domain.ErrInvalidContentType):
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "Invalid file format", Details: "Supported formats: jpeg, png, webp"})
+		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: "Invalid file format", Details: "Supported formats: jpeg, png, webp"})
 		return
 	case err != nil:
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, addResponse{
+	httpx.WriteJSON(w, http.StatusCreated, addResponse{
 		ID:        avatar.ID,
 		UserID:    avatar.UserID,
 		URL:       "/api/v1/avatars/" + avatar.ID,
@@ -69,16 +68,10 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 func apiStatus(processingStatus string) string {
 	switch processingStatus {
 	case domain.StatusReady, domain.StatusSuccess:
-		return "ready"
+		return domain.StatusReady
 	case domain.StatusFailed:
-		return "failed"
+		return domain.StatusFailed
 	default:
-		return "processing"
+		return domain.StatusProcessing
 	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
 }

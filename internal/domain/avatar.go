@@ -3,10 +3,11 @@ package domain
 import "time"
 
 const (
-	StatusPending = "pending"
-	StatusRunning = "running"
-	StatusSuccess = "success"
-	StatusFailed  = "failed"
+	StatusPending    = "pending"
+	StatusRunning    = "running"
+	StatusSuccess    = "success"
+	StatusFailed     = "failed"
+	StatusProcessing = "processing"
 )
 const (
 	StatusUploading = "uploading"
@@ -15,6 +16,12 @@ const (
 
 // MaxAvatarSize is the maximum allowed size of an uploaded avatar in bytes.
 const MaxAvatarSize = 10 << 20
+
+const (
+	SizeOriginal = "original"
+	Size100      = "100x100"
+	Size300      = "300x300"
+)
 
 type Avatar struct {
 	ID               string

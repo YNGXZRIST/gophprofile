@@ -1,6 +1,10 @@
 package v1
 
-import "net/http"
+import (
+	"net/http"
+
+	"gophprofile/internal/server/middleware"
+)
 
 func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
@@ -14,5 +18,5 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("DELETE /users/{userID}/avatar", h.users.DeleteAvatar)
 	mux.HandleFunc("GET /users/{userID}/avatars", h.users.Avatars)
 
-	return mux
+	return middleware.WithXUserID(mux)
 }

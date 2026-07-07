@@ -112,6 +112,31 @@ func (s *AvatarService) Metadata(ctx context.Context, id string) (*domain.Avatar
 	return s.repository.Get(ctx, id)
 }
 
+// Image returns the binary content of an avatar and its content type.
+// The size selects the original file or a generated thumbnail; when the
+// requested thumbnail is not available yet, the original is returned.
+func (s *AvatarService) Image(ctx context.Context, id, size string) ([]byte, string, error) {
+	avatar, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return nil, "", err
+	}
+
+	key := avatar.KeyS3
+	contentType := avatar.MimeType
+	if size == domain.Size100 || size == domain.Size300 {
+		if thumbKey := avatar.ThumbnailKeys[size]; thumbKey != "" {
+			key = thumbKey
+			contentType = "image/jpeg"
+		}
+	}
+
+	data, err := s.s3.Download(ctx, s3.AvatarsBucket, key)
+	if err != nil {
+		return nil, "", labelerrors.NewLabelError("Avatar.Image", err)
+	}
+	return data, contentType, nil
+}
+
 // Delete removes a single avatar by its id.
 func (s *AvatarService) Delete(ctx context.Context, id string) error {
 	avatar, err := s.repository.Get(ctx, id)

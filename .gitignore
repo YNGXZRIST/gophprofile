@@ -28,3 +28,7 @@
 
 # Compiled binary
 /app
+
+# Coverage artifacts (бейдж .badges/coverage.svg коммитится, профили — нет)
+cover.out
+coverage.out

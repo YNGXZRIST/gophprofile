@@ -40,27 +40,27 @@ func NewConn(cfg *Config) (*DB, error) {
 // ExecContext executes SQL statement with retries.
 func (d *DB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	return retryable.RunWithRetry(ctx, func() (sql.Result, error) {
-		return D.DB.ExecContext(ctx, query, args...)
+		return d.DB.ExecContext(ctx, query, args...)
 	})
 }
 
 // Exec executes SQL statement with background context and retries.
 func (d *DB) Exec(query string, args ...any) (sql.Result, error) {
 	return retryable.RunWithRetry(context.Background(), func() (sql.Result, error) {
-		return D.DB.Exec(query, args...)
+		return d.DB.Exec(query, args...)
 	})
 }
 
 // Query runs SQL query with background context and retries.
 func (d *DB) Query(query string, args ...any) (*sql.Rows, error) {
 	return retryable.RunWithRetry(context.Background(), func() (*sql.Rows, error) {
-		return D.DB.Query(query, args...)
+		return d.DB.Query(query, args...)
 	})
 }
 
 // QueryContext runs SQL query with retries.
 func (d *DB) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
 	return retryable.RunWithRetry(ctx, func() (*sql.Rows, error) {
-		return D.DB.QueryContext(ctx, query, args...)
+		return d.DB.QueryContext(ctx, query, args...)
 	})
 }

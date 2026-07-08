@@ -88,6 +88,10 @@ func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType s
 	})
 
 	if err != nil {
+		errD := s.s3.Delete(ctx, s3.AvatarsBucket, objectKey)
+		if errD != nil {
+			s.log.Error("failed deleting avatar", slog.String("key", objectKey), slog.Any("error", errD))
+		}
 		return nil, labelerrors.NewLabelError("Avatar.Upload.Tx", err)
 	}
 	return avatar, nil

@@ -46,7 +46,10 @@ func Bootstrap(opts ...Option) (_ *App, err error) {
 
 }
 func (a *App) Start() error {
-	return a.server.ListenAndServe()
+	if err := a.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 func (a *App) Shutdown(ctx context.Context) error {
 	var errs []error

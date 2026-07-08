@@ -88,6 +88,7 @@ type uploadCall struct {
 type mockStorage struct {
 	UploadFunc   func(ctx context.Context, bucket, key string, r io.ReadSeeker) error
 	DownloadFunc func(ctx context.Context, bucket, key string) ([]byte, error)
+	DeleteFunc   func(ctx context.Context, bucket, key string) error
 
 	UploadCalls []uploadCall
 }
@@ -105,6 +106,13 @@ func (m *mockStorage) Download(ctx context.Context, bucket, key string) ([]byte,
 		return m.DownloadFunc(ctx, bucket, key)
 	}
 	return nil, nil
+}
+
+func (m *mockStorage) Delete(ctx context.Context, bucket, key string) error {
+	if m.DeleteFunc != nil {
+		return m.DeleteFunc(ctx, bucket, key)
+	}
+	return nil
 }
 
 type mockTxManager struct {

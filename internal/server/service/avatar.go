@@ -1,0 +1,200 @@
+package service
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"gophprofile/internal/domain"
+	"gophprofile/internal/shared/broker"
+	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/shared/s3"
+	"io"
+	"log/slog"
+)
+
+type AvatarService struct {
+	repository avatarRepository
+	outbox     outboxRepository
+	s3         storage
+	log        *slog.Logger
+	txManager  txManager
+}
+type AvatarProp struct {
+	Repository avatarRepository
+	Outbox     outboxRepository
+	S3         storage
+	Log        *slog.Logger
+	TxManager  txManager
+}
+
+func NewAvatarService(prop AvatarProp) *AvatarService {
+	return &AvatarService{
+		repository: prop.Repository,
+		s3:         prop.S3,
+		log:        prop.Log,
+		txManager:  prop.TxManager,
+		outbox:     prop.Outbox,
+	}
+}
+
+// allowedMimeTypes is the set of MIME types accepted for avatar uploads.
+var allowedMimeTypes = map[string]bool{
+	"image/jpeg": true,
+	"image/png":  true,
+	"image/webp": true,
+}
+
+// Upload stores the original file in S3 and persists a new avatar record for the user.
+func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
+	err := validateAvatar(mimeType, size)
+
+	if err != nil {
+		return nil, err
+	}
+
+	objectKey, err := newObjectKey(userID, fileName)
+
+	if err != nil {
+		return nil, labelerrors.NewLabelError("Avatar.Upload.Key", err)
+	}
+
+	avatar := &domain.Avatar{
+		UserID:           userID,
+		FileName:         fileName,
+		MimeType:         mimeType,
+		SizeBytes:        size,
+		KeyS3:            objectKey,
+		UploadStatus:     domain.StatusUploading,
+		ProcessingStatus: domain.StatusPending,
+	}
+
+	if err = s.s3.Upload(ctx, s3.AvatarsBucket, objectKey, body); err != nil {
+		return nil, labelerrors.NewLabelError("Avatar.Upload", err)
+	}
+	avatar.UploadStatus = domain.StatusReady
+
+	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
+
+		if err = s.repository.Add(ctx, avatar); err != nil {
+			return err
+		}
+
+		return s.outbox.Add(ctx, broker.AvatarsThumbnailsQueueName, &broker.AvatarUploadEvent{
+			AvatarID: avatar.ID,
+			UserID:   avatar.UserID,
+			S3Key:    avatar.KeyS3,
+		})
+	})
+
+	if err != nil {
+		errD := s.s3.Delete(ctx, s3.AvatarsBucket, objectKey)
+		if errD != nil {
+			s.log.Error("failed deleting avatar", slog.String("key", objectKey), slog.Any("error", errD))
+		}
+		return nil, labelerrors.NewLabelError("Avatar.Upload.Tx", err)
+	}
+	return avatar, nil
+}
+func validateAvatar(mimeType string, size int64) error {
+	if size > domain.MaxAvatarSize {
+		return domain.ErrFileTooLarge
+	}
+	if !allowedMimeTypes[mimeType] {
+		return domain.ErrInvalidContentType
+	}
+	return nil
+}
+
+// Get returns a single avatar by its id.
+func (s *AvatarService) Get(ctx context.Context, id string) (*domain.Avatar, error) {
+	return s.repository.Get(ctx, id)
+}
+
+// Metadata returns the metadata of a single avatar by its id.
+func (s *AvatarService) Metadata(ctx context.Context, id string) (*domain.Avatar, error) {
+	return s.repository.Get(ctx, id)
+}
+
+// Image returns the binary content of an avatar and its content type.
+// The size selects the original file or a generated thumbnail; when the
+// requested thumbnail is not available yet, the original is returned.
+func (s *AvatarService) Image(ctx context.Context, id, size string) ([]byte, string, error) {
+	avatar, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return nil, "", err
+	}
+
+	key := avatar.KeyS3
+	contentType := avatar.MimeType
+	if size == domain.Size100 || size == domain.Size300 {
+		if thumbKey := avatar.ThumbnailKeys[size]; thumbKey != "" {
+			key = thumbKey
+			contentType = "image/jpeg"
+		}
+	}
+
+	data, err := s.s3.Download(ctx, s3.AvatarsBucket, key)
+	if err != nil {
+		return nil, "", labelerrors.NewLabelError("Avatar.Image", err)
+	}
+	return data, contentType, nil
+}
+
+// Delete removes a single avatar by its id.
+func (s *AvatarService) Delete(ctx context.Context, id string) error {
+	avatar, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	s3keys := make([]string, 0, len(avatar.ThumbnailKeys)+1)
+	if avatar.KeyS3 != "" {
+		s3keys = append(s3keys, avatar.KeyS3)
+	}
+	for _, v := range avatar.ThumbnailKeys {
+		s3keys = append(s3keys, v)
+	}
+
+	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
+		if err = s.repository.Delete(ctx, id); err != nil {
+			return err
+		}
+		return s.outbox.Add(ctx, broker.AvatarsDeletionsQueueName, &broker.AvatarDeleteEvent{
+			AvatarID: avatar.ID,
+			S3Keys:   s3keys,
+		})
+	})
+	if err != nil {
+		return labelerrors.NewLabelError("Avatar.Delete.Tx", err)
+	}
+	return nil
+}
+
+// GetUserAvatar returns the current avatar of the user.
+func (s *AvatarService) GetUserAvatar(ctx context.Context, userID string) (*domain.Avatar, error) {
+	return s.repository.GetByUser(ctx, userID)
+}
+
+// ListUserAvatars returns all avatars of the user.
+func (s *AvatarService) ListUserAvatars(ctx context.Context, userID string) ([]domain.Avatar, error) {
+	return s.repository.ListByUser(ctx, userID)
+}
+
+// DeleteUserAvatar removes the current avatar of the user.
+func (s *AvatarService) DeleteUserAvatar(ctx context.Context, userID string) error {
+	avatar, err := s.repository.GetByUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return s.Delete(ctx, avatar.ID)
+}
+
+// newObjectKey builds a unique S3 object key scoped to the user.
+func newObjectKey(userID, fileName string) (string, error) {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s/%s/%s", userID, hex.EncodeToString(buf), fileName), nil
+}

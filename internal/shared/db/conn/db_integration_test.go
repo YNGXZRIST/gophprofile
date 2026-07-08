@@ -6,7 +6,7 @@ package conn
 import (
 	"database/sql"
 	"errors"
-	"gophermart-loyalty/migrations"
+	"gophprofile/migrations"
 	"os"
 	"testing"
 

@@ -8,6 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -18,31 +20,34 @@ func main() {
 		syscall.SIGQUIT,
 	)
 	defer stop()
-	a, err := run()
+	a, err := buildApp()
 	if err != nil {
 		log.Fatal(err)
 	}
-	err = a.Start()
+	g, gCtx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		return a.Start()
+	})
+	g.Go(func() error {
+		<-gCtx.Done()
+		log.Println("shutting down application...")
+		ctxShutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
 
-	if err != nil {
-		log.Fatal(err)
+		if errShutdown := a.Shutdown(ctxShutdown); errShutdown != nil {
+			return fmt.Errorf("shutdown: %w", errShutdown)
+		}
+
+		log.Println("application stopped")
+		return nil
+	})
+	if errW := g.Wait(); errW != nil {
+		log.Fatal(errW)
 	}
-
-	<-ctx.Done()
-
-	log.Println("shutting down application...")
-	ctxShutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	if errShutdown := a.Shutdown(ctxShutdown); errShutdown != nil {
-		log.Printf("shutdown error: %v", errShutdown)
-	}
-
-	log.Println("application stopped")
 
 }
 
-func run() (*app.App, error) {
+func buildApp() (*app.App, error) {
 	a, err := app.Bootstrap(app.WithConfig())
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)

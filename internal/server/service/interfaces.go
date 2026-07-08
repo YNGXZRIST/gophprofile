@@ -22,6 +22,7 @@ type outboxRepository interface {
 type storage interface {
 	Upload(ctx context.Context, bucket, key string, r io.ReadSeeker) error
 	Download(ctx context.Context, bucket, key string) ([]byte, error)
+	Delete(ctx context.Context, bucket, key string) error
 }
 
 type txManager interface {

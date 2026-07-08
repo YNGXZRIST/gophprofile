@@ -4,6 +4,7 @@ import (
 	"context"
 	"gophprofile/internal/shared/broker"
 	"log/slog"
+	"sync"
 )
 
 type Consumer struct {
@@ -29,8 +30,19 @@ func NewConsumer(props Props) *Consumer {
 }
 
 func (c *Consumer) Run(ctx context.Context) {
-	go c.subscribe(ctx, broker.AvatarsThumbnailsQueueName, c.resize)
-	go c.subscribe(ctx, broker.AvatarsDeletionsQueueName, c.delete)
+	wg := sync.WaitGroup{}
+	wg.Add(2)
+
+	go func() {
+		defer wg.Done()
+		c.subscribe(ctx, broker.AvatarsThumbnailsQueueName, c.resize)
+	}()
+	go func() {
+		defer wg.Done()
+		c.subscribe(ctx, broker.AvatarsDeletionsQueueName, c.delete)
+	}()
+
+	wg.Wait()
 }
 func (c *Consumer) subscribe(ctx context.Context, queue string, fn func(context.Context, []byte) error) {
 	msgs, err := c.broker.Consume(queue)

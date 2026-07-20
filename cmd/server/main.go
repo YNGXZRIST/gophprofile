@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"gophprofile/internal/server/app"
+	"gophprofile/internal/shared/tracer"
 	"log"
 	"os/signal"
 	"syscall"
@@ -20,7 +21,7 @@ func main() {
 		syscall.SIGQUIT,
 	)
 	defer stop()
-	a, err := buildApp()
+	a, err := buildApp(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -47,8 +48,12 @@ func main() {
 
 }
 
-func buildApp() (*app.App, error) {
-	a, err := app.Bootstrap(app.WithConfig())
+func buildApp(ctx context.Context) (*app.App, error) {
+	shutdownTracer, err := tracer.InitTracerProvider(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("init tracer: %w", err)
+	}
+	a, err := app.Bootstrap(app.WithConfig(), app.WithTracerShutdown(shutdownTracer))
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)
 	}

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"gophprofile/internal/shared/deps"
 	"net/http"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 func New(opts ...Option) (http.Handler, error) {
@@ -23,5 +25,7 @@ func New(opts ...Option) (http.Handler, error) {
 		mux.Handle("/web/", http.StripPrefix("/web", o.web.Routes()))
 	}
 
-	return mux, nil
+	return otelhttp.NewHandler(mux, "http", otelhttp.WithFilter(func(r *http.Request) bool {
+		return r.URL.Path != "/health"
+	})), nil
 }

@@ -2,10 +2,9 @@ package web
 
 import (
 	"context"
+	"gophprofile/internal/domain"
 	"io"
 	"net/http"
-
-	"gophprofile/internal/domain"
 )
 
 // Service is the narrow set of avatar operations the web handler needs.

@@ -2,9 +2,11 @@ package avatars
 
 import (
 	"context"
+	"gophprofile/internal/domain"
 	"io"
 
-	"gophprofile/internal/domain"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Service is the narrow set of avatar operations this handler needs.
@@ -17,9 +19,13 @@ type Service interface {
 }
 
 type Handler struct {
-	svc Service
+	svc    Service
+	tracer trace.Tracer
 }
 
 func NewHandler(svc Service) *Handler {
-	return &Handler{svc: svc}
+	return &Handler{
+		svc:    svc,
+		tracer: otel.Tracer("gophprofile/internal/server/handler/api/v1/avatars"),
+	}
 }

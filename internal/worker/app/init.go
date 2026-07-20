@@ -6,6 +6,7 @@ import (
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/s3"
 	"gophprofile/internal/worker/config"
 	"gophprofile/internal/worker/consumer"
@@ -67,8 +68,8 @@ func (d *appDeps) checkAndSetBroker() error {
 }
 
 func initLogger() *slog.Logger {
-	handler := slog.NewTextHandler(os.Stdout, nil)
-	return slog.New(handler)
+	return slog.New(&logger.TraceHandler{Handler: slog.NewJSONHandler(os.Stdout, nil)})
+
 }
 func initDB(dsn string) (*conn.DB, error) {
 	dbConfig := conn.NewCfg(dsn)

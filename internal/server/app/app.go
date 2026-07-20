@@ -53,14 +53,25 @@ func (a *App) Start() error {
 }
 func (a *App) Shutdown(ctx context.Context) error {
 	var errs []error
-	if err := a.server.Shutdown(ctx); err != nil {
-		errs = append(errs, err)
+	if a.server != nil {
+		if err := a.server.Shutdown(ctx); err != nil {
+			errs = append(errs, err)
+		}
 	}
-	if err := a.deps.broker.Close(); err != nil {
-		errs = append(errs, err)
+	if a.deps.broker != nil {
+		if err := a.deps.broker.Close(); err != nil {
+			errs = append(errs, err)
+		}
 	}
-	if err := a.deps.db.Close(); err != nil {
-		errs = append(errs, err)
+	if a.deps.db != nil {
+		if err := a.deps.db.Close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if a.deps.shutdownTracer != nil {
+		if err := a.deps.shutdownTracer(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("tracer shutdown: %w", err))
+		}
 	}
 	return errors.Join(errs...)
 }

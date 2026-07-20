@@ -29,7 +29,7 @@ func TestOutboxRepository_Add(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo, mock := newOutboxRepo(t)
 		mock.ExpectExec(regexp.QuoteMeta(outboxAddQuery)).
-			WithArgs("avatars", sqlmock.AnyArg()).
+			WithArgs("avatars", sqlmock.AnyArg(), sqlmock.AnyArg()).
 			WillReturnResult(sqlmock.NewResult(1, 1))
 
 		if err := repo.Add(t.Context(), "avatars", map[string]string{"id": "1"}); err != nil {
@@ -47,7 +47,7 @@ func TestOutboxRepository_Add(t *testing.T) {
 	t.Run("exec_error", func(t *testing.T) {
 		repo, mock := newOutboxRepo(t)
 		mock.ExpectExec(regexp.QuoteMeta(outboxAddQuery)).
-			WithArgs("avatars", sqlmock.AnyArg()).
+			WithArgs("avatars", sqlmock.AnyArg(), sqlmock.AnyArg()).
 			WillReturnError(errors.New("boom"))
 
 		if err := repo.Add(t.Context(), "avatars", map[string]string{"id": "1"}); err == nil {
@@ -59,9 +59,9 @@ func TestOutboxRepository_Add(t *testing.T) {
 func TestOutboxRepository_FetchUnpublished(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo, mock := newOutboxRepo(t)
-		rows := sqlmock.NewRows([]string{"id", "queue", "payload"}).
-			AddRow("1", "avatars", []byte(`{"id":"1"}`)).
-			AddRow("2", "avatars", []byte(`{"id":"2"}`))
+		rows := sqlmock.NewRows([]string{"id", "queue", "payload", "headers"}).
+			AddRow("1", "avatars", []byte(`{"id":"1"}`), []byte(`{}`)).
+			AddRow("2", "avatars", []byte(`{"id":"2"}`), []byte(`{}`))
 		mock.ExpectQuery(regexp.QuoteMeta(outboxFetchUnpublishedQuery)).
 			WithArgs(10).
 			WillReturnRows(rows)
@@ -103,8 +103,8 @@ func TestOutboxRepository_FetchUnpublished(t *testing.T) {
 
 	t.Run("rows_error", func(t *testing.T) {
 		repo, mock := newOutboxRepo(t)
-		rows := sqlmock.NewRows([]string{"id", "queue", "payload"}).
-			AddRow("1", "avatars", []byte(`{}`)).
+		rows := sqlmock.NewRows([]string{"id", "queue", "payload", "headers"}).
+			AddRow("1", "avatars", []byte(`{}`), []byte(`{}`)).
 			RowError(0, errors.New("row boom"))
 		mock.ExpectQuery(regexp.QuoteMeta(outboxFetchUnpublishedQuery)).
 			WithArgs(10).

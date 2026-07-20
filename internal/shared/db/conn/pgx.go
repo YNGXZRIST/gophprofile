@@ -8,7 +8,12 @@ import (
 	"gophprofile/internal/shared/db/retryable"
 	"gophprofile/internal/shared/errors/labelerrors"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/exaring/otelpgx"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 const (
@@ -24,13 +29,19 @@ type DB struct {
 	*Config
 }
 
+var tracer = otel.Tracer("gophprofile/internal/shared/db/conn")
+
 // NewConn opens new PostgreSQL connection.
 func NewConn(cfg *Config) (*DB, error) {
 	if cfg == nil || cfg.DSN == "" {
 		return nil, labelerrors.NewLabelError(PGXLabel+".NewConn.DSN", fmt.Errorf("database DSN is not set"))
 	}
-	dsn := cfg.DSN
-	conn, err := sql.Open("pgx", dsn)
+	connCfg, err := pgx.ParseConfig(cfg.DSN)
+	if err != nil {
+		return nil, labelerrors.NewLabelError(PGXLabel+".ParseConfig", fmt.Errorf("failed to parse DSN: %w", err))
+	}
+	connCfg.Tracer = otelpgx.NewTracer()
+	conn, err := sql.Open("pgx", stdlib.RegisterConnConfig(connCfg))
 	if err != nil {
 		return nil, labelerrors.NewLabelError(PGXLabel+".NewConn.Open", fmt.Errorf("error connecting to database: %w", err))
 	}
@@ -39,28 +50,35 @@ func NewConn(cfg *Config) (*DB, error) {
 
 // ExecContext executes SQL statement with retries.
 func (d *DB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return retryable.RunWithRetry(ctx, func() (sql.Result, error) {
+	ctx, span := tracer.Start(ctx, "db.execContext")
+	defer span.End()
+	attempts := 0
+	res, err := retryable.RunWithRetry(ctx, func() (sql.Result, error) {
+		attempts++
 		return d.DB.ExecContext(ctx, query, args...)
 	})
-}
-
-// Exec executes SQL statement with background context and retries.
-func (d *DB) Exec(query string, args ...any) (sql.Result, error) {
-	return retryable.RunWithRetry(context.Background(), func() (sql.Result, error) {
-		return d.DB.Exec(query, args...)
-	})
-}
-
-// Query runs SQL query with background context and retries.
-func (d *DB) Query(query string, args ...any) (*sql.Rows, error) {
-	return retryable.RunWithRetry(context.Background(), func() (*sql.Rows, error) {
-		return d.DB.Query(query, args...)
-	})
+	span.SetAttributes(attribute.Int("db.retry.attempts", attempts))
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "exec failed")
+	}
+	return res, err
 }
 
 // QueryContext runs SQL query with retries.
 func (d *DB) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	return retryable.RunWithRetry(ctx, func() (*sql.Rows, error) {
+	ctx, span := tracer.Start(ctx, "db.queryContext")
+	defer span.End()
+	attempts := 0
+	res, err := retryable.RunWithRetry(ctx, func() (*sql.Rows, error) {
+		attempts++
 		return d.DB.QueryContext(ctx, query, args...)
 	})
+	span.SetAttributes(attribute.Int("db.retry.attempts", attempts))
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "query failed")
+	}
+	return res, err
+
 }

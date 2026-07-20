@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"gophprofile/internal/shared/tracer"
 	"gophprofile/internal/worker/app"
 	"log"
 	"os/signal"
@@ -18,21 +19,25 @@ func main() {
 	)
 	defer stop()
 
-	a, err := run()
+	a, err := run(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	a.Start(ctx)
 
-	if errShutdown := a.Shutdown(); errShutdown != nil {
+	if errShutdown := a.Shutdown(ctx); errShutdown != nil {
 		log.Printf("shutdown error: %v", errShutdown)
 	}
 	log.Println("worker stopped")
 }
 
-func run() (*app.App, error) {
-	a, err := app.Bootstrap(app.WithConfig())
+func run(ctx context.Context) (*app.App, error) {
+	shutdownTracer, err := tracer.InitTracerProvider(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("init tracer: %w", err)
+	}
+	a, err := app.Bootstrap(app.WithConfig(), app.WithTracerShutdown(shutdownTracer))
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)
 	}

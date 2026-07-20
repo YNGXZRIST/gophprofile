@@ -77,7 +77,7 @@ func (s *AvatarService) Upload(ctxP context.Context, userID, fileName, mimeType 
 	}
 
 	if err = s.s3.Upload(ctx, s3.AvatarsBucket, objectKey, body); err != nil {
-		span.RecordError(err)
+		span.RecordError(labelerrors.NewLabelError("AvatarService.Upload.S3", err))
 		span.SetStatus(codes.Error, "s3 upload failed")
 		return nil, labelerrors.NewLabelError("AvatarService.Upload", err)
 	}
@@ -85,8 +85,8 @@ func (s *AvatarService) Upload(ctxP context.Context, userID, fileName, mimeType 
 
 	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
 
-		if err := s.repository.Add(ctx, avatar); err != nil {
-			return err
+		if errTx := s.repository.Add(ctx, avatar); err != nil {
+			return errTx
 		}
 
 		return s.outbox.Add(ctx, broker.AvatarsThumbnailsQueueName, &broker.AvatarUploadEvent{

@@ -102,6 +102,10 @@ services:
       S3_BUCKET: ${S3_BUCKET:-avatars}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_USE_SSL: "false"
+      OTEL_SERVICE_NAME: gophprofile
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=development"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
     ports:
       - "${SERVER_PORT:-8080}:8080"
     healthcheck:
@@ -134,8 +138,70 @@ services:
       S3_BUCKET: ${S3_BUCKET:-avatars}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_USE_SSL: "false"
+      OTEL_SERVICE_NAME: gophprofile-worker
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=development"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.143.0
+    restart: unless-stopped
+    command:
+      - "--config=/etc/otel-collector-config.yml"
+    volumes:
+      - ./docker/otel-collector-config.yml:/etc/otel-collector-config.yml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+      - "13133:13133"
+    depends_on:
+      - loki
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.65.0
+    restart: unless-stopped
+    ports:
+      - "16686:16686"
+
+  loki:
+    image: grafana/loki:3.6.3
+    restart: unless-stopped
+    command:
+      - "-config.file=/etc/loki/local-config.yml"
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./docker/loki-config.yml:/etc/loki/local-config.yml:ro
+      - loki-data:/loki
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.3.1
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./docker/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - loki
+      - prometheus
+      - jaeger
 
 volumes:
   pgdata:
   rabbitmq-data:
   minio-data:
+  loki-data:
+  grafana-data:
+  prometheus-data:

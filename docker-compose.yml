@@ -64,19 +64,6 @@ services:
       exit 0;
       "
 
-  migrate:
-    image: migrate/migrate:latest
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ./migrations:/migrations
-    command:
-      - "-path=/migrations"
-      - "-database=postgres://${POSTGRES_USER:-avatars}:${POSTGRES_PASSWORD:-avatars}@postgres:5432/${POSTGRES_DB:-avatars}?sslmode=disable"
-      - "up"
-    restart: on-failure
-
   server:
     build:
       context: .
@@ -90,8 +77,6 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
     environment:
       SERVER_ADDR: ":8080"
       DATABASE_DSN: "postgres://${POSTGRES_USER:-avatars}:${POSTGRES_PASSWORD:-avatars}@postgres:5432/${POSTGRES_DB:-avatars}?sslmode=disable"
@@ -127,8 +112,6 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
     environment:
       DATABASE_DSN: "postgres://${POSTGRES_USER:-avatars}:${POSTGRES_PASSWORD:-avatars}@postgres:5432/${POSTGRES_DB:-avatars}?sslmode=disable"
       RABBITMQ_URL: "amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672/"

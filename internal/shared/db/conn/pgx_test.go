@@ -81,7 +81,8 @@ func TestDB_QueryContext(t *testing.T) {
 }
 
 func TestNewConn(t *testing.T) {
-	cfg := NewCfg("test")
+	const dsn = "postgres://user:pass@localhost:5432/db?sslmode=disable"
+	cfg := NewCfg(dsn)
 	conn, err := NewConn(cfg)
 	if err != nil {
 		t.Fatalf("NewConn() error = %v, want nil", err)
@@ -89,8 +90,8 @@ func TestNewConn(t *testing.T) {
 	if conn == nil {
 		t.Fatalf("NewConn() conn = nil, want non-nil")
 	}
-	if conn.DSN != "test" {
-		t.Fatalf("NewConn() DSN = %q, want %q", conn.DSN, "test")
+	if conn.DSN != dsn {
+		t.Fatalf("NewConn() DSN = %q, want %q", conn.DSN, dsn)
 	}
 	if err := conn.Close(); err != nil {
 		t.Fatalf("conn.Close() error = %v, want nil", err)

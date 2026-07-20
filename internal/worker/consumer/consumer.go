@@ -2,9 +2,18 @@ package consumer
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"gophprofile/internal/shared/broker"
 	"log/slog"
 	"sync"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type Consumer struct {
@@ -28,6 +37,8 @@ func NewConsumer(props Props) *Consumer {
 		log:    props.Log,
 	}
 }
+
+var tracer = otel.Tracer("gophprofile/internal/worker/consumer")
 
 func (c *Consumer) Run(ctx context.Context) {
 	wg := sync.WaitGroup{}
@@ -58,18 +69,48 @@ func (c *Consumer) subscribe(ctx context.Context, queue string, fn func(context.
 			if !ok {
 				return
 			}
-			if err = fn(ctx, msg.Body); err != nil {
-				c.log.Error("handle message", "err", err)
-				err = msg.Nack(false, false)
-				if err != nil {
-					c.log.Error("nack", "err", err)
-				}
-				continue
-			}
-			err = msg.Ack(false)
+			err = c.handleEvent(ctx, queue, msg, fn)
 			if err != nil {
-				c.log.Error("ack", "err", err)
+				c.log.ErrorContext(ctx, "handleEvent", "err", err)
 			}
 		}
 	}
+}
+func (c *Consumer) handleEvent(ctxE context.Context, queue string, msg amqp.Delivery, fn func(context.Context, []byte) error) error {
+	var errs []error
+	carrier := propagation.MapCarrier{}
+	for k, v := range msg.Headers {
+		if s, okS := v.(string); okS {
+			carrier[k] = s
+		}
+	}
+	ctx := otel.GetTextMapPropagator().Extract(ctxE, carrier)
+	ctx, span := tracer.Start(ctx, "process "+queue, trace.WithSpanKind(trace.SpanKindConsumer))
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("messaging.destination.name", queue),
+		attribute.String("messaging.message.id", msg.MessageId),
+	)
+	if err := fn(ctx, msg.Body); err != nil {
+
+		errs = append(errs, err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "handle failed")
+
+		if err = msg.Nack(false, false); err != nil {
+			span.AddEvent("nack failed")
+			errs = append(errs, fmt.Errorf("nack %s: %w", queue, err))
+		}
+
+		return errors.Join(errs...)
+
+	}
+	if err := msg.Ack(false); err != nil {
+
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "ack failed")
+		return fmt.Errorf("ack %s: %w", queue, err)
+
+	}
+	return nil
 }

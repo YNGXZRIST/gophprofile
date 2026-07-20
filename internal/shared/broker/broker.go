@@ -106,10 +106,11 @@ func (b *Broker) PublishWithContext(ctx context.Context, exchange string, key st
 }
 
 // PublishRaw publishes an already-serialized body to the direct exchange bound to the queue.
-func (b *Broker) PublishRaw(ctx context.Context, queue string, body []byte, headers amqp.Table) error {
+func (b *Broker) PublishRaw(ctx context.Context, queue, id string, body []byte, headers amqp.Table) error {
 	return b.PublishWithContext(ctx, ExchangeName(queue), queue, false, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent,
 		ContentType:  ContentTypeJson,
+		MessageId:    id,
 		Body:         body,
 		Headers:      headers,
 	})

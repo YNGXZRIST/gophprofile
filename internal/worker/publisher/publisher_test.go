@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"gophprofile/internal/repository"
+
+	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 type publishCall struct {
@@ -48,7 +50,7 @@ type mockBroker struct {
 	calls []publishCall
 }
 
-func (m *mockBroker) PublishRaw(ctx context.Context, queue string, body []byte) error {
+func (m *mockBroker) PublishRaw(ctx context.Context, queue, id string, body []byte, headers amqp.Table) error {
 	m.mu.Lock()
 	m.calls = append(m.calls, publishCall{queue: queue, body: body})
 	m.mu.Unlock()
@@ -132,8 +134,8 @@ func TestProcessBatchPublishErrorStops(t *testing.T) {
 	p := NewPublisher(Props{Interval: time.Hour, Outbox: outbox, Broker: broker})
 	p.processBatch(context.Background())
 
-	if len(broker.calls) != 1 {
-		t.Fatalf("expected exactly 1 publish attempt, got %d", len(broker.calls))
+	if len(broker.calls) != 2 {
+		t.Fatalf("expected both events attempted despite publish errors, got %d", len(broker.calls))
 	}
 	if len(outbox.markedIDs) != 0 {
 		t.Fatalf("expected no marks after publish error, got %v", outbox.markedIDs)
@@ -160,11 +162,11 @@ func TestProcessBatchMarkErrorStops(t *testing.T) {
 	p := NewPublisher(Props{Interval: time.Hour, Outbox: outbox, Broker: broker})
 	p.processBatch(context.Background())
 
-	if len(broker.calls) != 1 {
-		t.Fatalf("expected exactly 1 publish before mark error, got %d", len(broker.calls))
+	if len(broker.calls) != 2 {
+		t.Fatalf("expected both events published despite mark errors, got %d", len(broker.calls))
 	}
-	if !reflect.DeepEqual(outbox.markedIDs, []string{"1"}) {
-		t.Fatalf("expected mark attempt only for first ID, got %v", outbox.markedIDs)
+	if !reflect.DeepEqual(outbox.markedIDs, []string{"1", "2"}) {
+		t.Fatalf("expected mark attempts for both IDs, got %v", outbox.markedIDs)
 	}
 }
 

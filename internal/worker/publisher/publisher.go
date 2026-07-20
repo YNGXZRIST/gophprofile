@@ -26,7 +26,7 @@ type outboxRepo interface {
 }
 
 type messageBroker interface {
-	PublishRaw(ctx context.Context, queue string, body []byte, headers amqp.Table) error
+	PublishRaw(ctx context.Context, queue, id string, body []byte, headers amqp.Table) error
 }
 
 type Publisher struct {
@@ -83,7 +83,7 @@ func (p *Publisher) publishEvent(ctx context.Context, event repository.OutboxMes
 	msgCtx, span := tracer.Start(msgCtx, "publish "+event.Queue, trace.WithSpanKind(trace.SpanKindProducer))
 	defer span.End()
 	span.SetAttributes(attribute.String("publish.queue", event.Queue), attribute.String("publish.id", event.ID))
-	if err = p.broker.PublishRaw(msgCtx, event.Queue, event.Payload, headers); err != nil {
+	if err = p.broker.PublishRaw(msgCtx, event.Queue, event.ID, event.Payload, headers); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "publish failed")
 		return fmt.Errorf("publish event: %w", err)

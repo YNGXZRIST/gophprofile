@@ -155,9 +155,12 @@ func (s *AvatarService) Image(ctx context.Context, id, size string) ([]byte, str
 }
 
 // Delete removes a single avatar by its id.
-func (s *AvatarService) Delete(ctx context.Context, id string) error {
+func (s *AvatarService) Delete(ctxD context.Context, id string) error {
+	ctx, span := tracer.Start(ctxD, "AvatarService.Delete")
 	avatar, err := s.repository.Get(ctx, id)
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to get avatar")
 		return err
 	}
 
@@ -179,6 +182,8 @@ func (s *AvatarService) Delete(ctx context.Context, id string) error {
 		})
 	})
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "tx failed")
 		return labelerrors.NewLabelError("AvatarService.Delete.Tx", err)
 	}
 	return nil

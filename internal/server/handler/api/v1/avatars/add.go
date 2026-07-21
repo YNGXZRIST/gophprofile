@@ -30,13 +30,13 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	defer span.End()
 	userID := r.Header.Get("X-User-ID")
 	if len(userID) == 0 {
-		span.SetAttributes(attribute.String("reject.reason", "missing_uid"))
 		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.MissingXUserID})
 		return
 	}
 	span.SetAttributes(attribute.String("user.id", userID))
 	if err := r.ParseMultipartForm(domain.MaxAvatarSize); err != nil {
-		span.SetAttributes(attribute.String("reject.reason", "parse_error"))
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "error parsing multipart form")
 		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.InvalidRequest})
 		return
 	}
@@ -45,7 +45,6 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 		file, header, err = r.FormFile("image")
 	}
 	if err != nil {
-		span.SetAttributes(attribute.String("reject.reason", "missing_file"))
 		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.InvalidRequest, Details: "file is required"})
 		return
 	}

@@ -1,15 +1,20 @@
 package users
 
 import (
+	"gophprofile/internal/server/handler/httpx"
 	"net/http"
 
-	"gophprofile/internal/server/handler/httpx"
+	"go.opentelemetry.io/otel/codes"
 )
 
 func (h *Handler) Avatars(w http.ResponseWriter, r *http.Request) {
+	ctx, span := h.tracer.Start(r.Context(), "Avatars")
+	defer span.End()
 	userID := r.PathValue("userID")
-	avatars, err := h.svc.ListUserAvatars(r.Context(), userID)
+	avatars, err := h.svc.ListUserAvatars(ctx, userID)
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "internal server error")
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

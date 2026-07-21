@@ -6,29 +6,41 @@ import (
 	"gophprofile/internal/server/handler/httpx"
 	"gophprofile/internal/server/middleware"
 	"net/http"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	userID, _ := r.Context().Value(middleware.CtxXUserID).(string)
+	ctx, span := h.tracer.Start(r.Context(), "Delete")
+	defer span.End()
+	userID, _ := ctx.Value(middleware.CtxXUserID).(string)
 	if userID == "" {
+		span.SetStatus(codes.Error, "User ID required")
 		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.MissingXUserID})
 		return
 	}
 	id := r.PathValue("id")
-	avatar, err := h.svc.Get(r.Context(), id)
-	if errors.Is(err, domain.ErrNotFound) {
+	span.SetAttributes(attribute.String("avatar.id", id))
+	avatar, err := h.svc.Get(ctx, id)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
 		httpx.WriteJSON(w, http.StatusNotFound, errorResponse{Error: httpx.AvatarNotFound})
 		return
-	}
-	if err != nil {
+	case err != nil:
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "internal server error")
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+
 	if avatar.UserID != userID {
 		httpx.WriteJSON(w, http.StatusForbidden, errorResponse{Error: httpx.Forbiden, Details: httpx.ForbiddenDetails})
 		return
 	}
-	if err = h.svc.Delete(r.Context(), id); err != nil {
+	if err = h.svc.Delete(ctx, id); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "delete failed")
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

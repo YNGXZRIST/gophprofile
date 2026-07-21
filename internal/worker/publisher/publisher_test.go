@@ -114,7 +114,7 @@ func TestProcessBatchSuccess(t *testing.T) {
 	}
 }
 
-func TestProcessBatchPublishErrorStops(t *testing.T) {
+func TestProcessBatchContinuesOnPublishError(t *testing.T) {
 	msgs := []repository.OutboxMessage{
 		{ID: "1", Queue: "q1", Payload: []byte("p1")},
 		{ID: "2", Queue: "q2", Payload: []byte("p2")},
@@ -142,7 +142,7 @@ func TestProcessBatchPublishErrorStops(t *testing.T) {
 	}
 }
 
-func TestProcessBatchMarkErrorStops(t *testing.T) {
+func TestProcessBatchContinuesOnMarkError(t *testing.T) {
 	msgs := []repository.OutboxMessage{
 		{ID: "1", Queue: "q1", Payload: []byte("p1")},
 		{ID: "2", Queue: "q2", Payload: []byte("p2")},

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"gophprofile/internal/shared/logger"
 	"log/slog"
 )
 
@@ -60,7 +61,7 @@ func (r ResponseHealth) Healthy() bool {
 func (s *HealthService) pingDB(ctx context.Context) string {
 	errPing := s.db.Ping()
 	if errPing != nil {
-		s.log.ErrorContext(ctx, "ping database", "err", errPing)
+		s.log.ErrorContext(ctx, "ping database", slog.Any(logger.Err, errPing))
 		return statusError
 	}
 	return statusOK
@@ -68,7 +69,7 @@ func (s *HealthService) pingDB(ctx context.Context) string {
 func (s *HealthService) pingS3(ctx context.Context) string {
 	errPing := s.s3.Ping(ctx)
 	if errPing != nil {
-		s.log.ErrorContext(ctx, "ping s3", "err", errPing)
+		s.log.ErrorContext(ctx, "ping s3", slog.Any(logger.Err, errPing))
 		return statusError
 	}
 	return statusOK
@@ -76,7 +77,7 @@ func (s *HealthService) pingS3(ctx context.Context) string {
 func (s *HealthService) pingBroker(ctx context.Context) string {
 	errPing := s.broker.Ping()
 	if errPing != nil {
-		s.log.ErrorContext(ctx, "ping broker", "err", errPing)
+		s.log.ErrorContext(ctx, "ping broker", slog.Any(logger.Err, errPing))
 		return statusError
 	}
 	return statusOK

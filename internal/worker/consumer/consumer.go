@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"gophprofile/internal/shared/broker"
+	"gophprofile/internal/shared/logger"
 	"log/slog"
 	"sync"
 
@@ -58,7 +59,7 @@ func (c *Consumer) Run(ctx context.Context) {
 func (c *Consumer) subscribe(ctx context.Context, queue string, fn func(context.Context, []byte) error) {
 	msgs, err := c.broker.Consume(queue)
 	if err != nil {
-		c.log.ErrorContext(ctx, "consume", "err", err)
+		c.log.ErrorContext(ctx, "consume", slog.Any(logger.Err, err))
 		return
 	}
 	for {
@@ -71,7 +72,7 @@ func (c *Consumer) subscribe(ctx context.Context, queue string, fn func(context.
 			}
 			err = c.handleEvent(ctx, queue, msg, fn)
 			if err != nil {
-				c.log.ErrorContext(ctx, "handleEvent", "err", err)
+				c.log.ErrorContext(ctx, "handleEvent", slog.Any(logger.Err, err))
 			}
 		}
 	}

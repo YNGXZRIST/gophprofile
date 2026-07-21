@@ -7,6 +7,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+const Err = "error"
+
 type TraceHandler struct {
 	slog.Handler
 }

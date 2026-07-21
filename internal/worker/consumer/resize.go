@@ -8,10 +8,12 @@ import (
 	"gophprofile/internal/domain"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/s3"
 	"image"
 	"image/jpeg"
 	_ "image/png"
+	"log/slog"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -56,7 +58,7 @@ func (c *Consumer) resize(ctxR context.Context, body []byte) error {
 		if errS := c.avatar.SetStatus(ctx, event.AvatarID, domain.StatusFailed); errS != nil {
 			span.RecordError(errS)
 			span.AddEvent("error setting avatar status")
-			c.log.ErrorContext(ctx, "set failed status", "avatar_id", event.AvatarID, "err", errS)
+			c.log.ErrorContext(ctx, "set failed status", slog.String("avatar.id", event.AvatarID), slog.Any(logger.Err, err))
 		}
 		return err
 	}

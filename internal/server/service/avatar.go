@@ -8,6 +8,7 @@ import (
 	"gophprofile/internal/domain"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/s3"
 	"io"
 	"log/slog"
@@ -103,7 +104,7 @@ func (s *AvatarService) Upload(ctxP context.Context, userID, fileName, mimeType 
 		if errD != nil {
 			span.RecordError(errD)
 			span.AddEvent("orphaned s3 object", trace.WithAttributes(attribute.String("s3.key", objectKey)))
-			s.log.ErrorContext(ctx, "failed deleting avatar", slog.String("key", objectKey), slog.Any("error", errD))
+			s.log.ErrorContext(ctx, "failed deleting avatar", slog.String("s3.key", objectKey), slog.Any(logger.Err, errD))
 		}
 		return nil, labelerrors.NewLabelError("AvatarService.Upload.Tx", err)
 	}

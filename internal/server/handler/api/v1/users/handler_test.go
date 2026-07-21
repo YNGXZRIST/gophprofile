@@ -3,6 +3,8 @@ package users
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +12,8 @@ import (
 	"gophprofile/internal/domain"
 	"gophprofile/internal/server/middleware"
 )
+
+var testLog = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 type mockService struct {
 	getFunc    func(ctx context.Context, userID string) (*domain.Avatar, error)
@@ -40,7 +44,7 @@ func requestWithUser(method, target, callerID string) *http.Request {
 
 func TestNewHandler(t *testing.T) {
 	svc := &mockService{}
-	h := NewHandler(svc)
+	h := NewHandler(svc, testLog)
 	if h == nil {
 		t.Fatal("expected non-nil handler")
 	}
@@ -54,7 +58,7 @@ func TestAvatarFound(t *testing.T) {
 		getFunc: func(ctx context.Context, userID string) (*domain.Avatar, error) {
 			return &domain.Avatar{ID: "a1", UserID: userID, ProcessingStatus: domain.StatusSuccess}, nil
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/users/u1/avatar", nil)
 	req.SetPathValue("userID", "u1")
@@ -71,7 +75,7 @@ func TestAvatarNotFound(t *testing.T) {
 		getFunc: func(ctx context.Context, userID string) (*domain.Avatar, error) {
 			return nil, domain.ErrNotFound
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/users/u1/avatar", nil)
 	req.SetPathValue("userID", "u1")
@@ -88,7 +92,7 @@ func TestAvatars(t *testing.T) {
 		listFunc: func(ctx context.Context, userID string) ([]domain.Avatar, error) {
 			return []domain.Avatar{{ID: "a1"}, {ID: "a2"}}, nil
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/users/u1/avatars", nil)
 	req.SetPathValue("userID", "u1")
@@ -105,7 +109,7 @@ func TestAvatarsError(t *testing.T) {
 		listFunc: func(ctx context.Context, userID string) ([]domain.Avatar, error) {
 			return nil, errors.New("boom")
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/users/u1/avatars", nil)
 	req.SetPathValue("userID", "u1")
@@ -118,7 +122,7 @@ func TestAvatarsError(t *testing.T) {
 }
 
 func TestDeleteAvatarMissingUserID(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	rec := httptest.NewRecorder()
 	req := requestWithUser(http.MethodDelete, "/users/u1/avatar", "")
 	req.SetPathValue("userID", "u1")
@@ -131,7 +135,7 @@ func TestDeleteAvatarMissingUserID(t *testing.T) {
 }
 
 func TestDeleteAvatarForbidden(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	rec := httptest.NewRecorder()
 	req := requestWithUser(http.MethodDelete, "/users/u1/avatar", "other")
 	req.SetPathValue("userID", "u1")
@@ -148,7 +152,7 @@ func TestDeleteAvatarNotFound(t *testing.T) {
 		deleteFunc: func(ctx context.Context, userID string) error {
 			return domain.ErrNotFound
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := requestWithUser(http.MethodDelete, "/users/u1/avatar", "u1")
 	req.SetPathValue("userID", "u1")
@@ -167,7 +171,7 @@ func TestDeleteAvatarSuccess(t *testing.T) {
 			called = true
 			return nil
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := requestWithUser(http.MethodDelete, "/users/u1/avatar", "u1")
 	req.SetPathValue("userID", "u1")

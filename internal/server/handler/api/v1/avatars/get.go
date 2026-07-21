@@ -6,6 +6,8 @@ import (
 	"errors"
 	"gophprofile/internal/domain"
 	"gophprofile/internal/server/handler/httpx"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
 	"net/http"
 
 	"go.opentelemetry.io/otel/codes"
@@ -25,6 +27,9 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get image failed")
+		h.log.ErrorContext(ctx, "get image failed",
+			slog.Any(AttrID, id),
+			slog.Any(logger.Error, err))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

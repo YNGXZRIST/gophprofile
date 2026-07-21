@@ -48,19 +48,19 @@ type ResponseHealth struct {
 
 func (s *HealthService) HealthCheck(ctx context.Context) ResponseHealth {
 	return ResponseHealth{
-		StatusDB:     s.pingDB(),
+		StatusDB:     s.pingDB(ctx),
 		StatusS3:     s.pingS3(ctx),
-		StatusBroker: s.pingBroker(),
+		StatusBroker: s.pingBroker(ctx),
 	}
 }
 
 func (r ResponseHealth) Healthy() bool {
 	return r.StatusDB == statusOK && r.StatusS3 == statusOK && r.StatusBroker == statusOK
 }
-func (s *HealthService) pingDB() string {
+func (s *HealthService) pingDB(ctx context.Context) string {
 	errPing := s.db.Ping()
 	if errPing != nil {
-		s.log.Error("ping database", "err", errPing)
+		s.log.ErrorContext(ctx, "ping database", "err", errPing)
 		return statusError
 	}
 	return statusOK
@@ -68,15 +68,15 @@ func (s *HealthService) pingDB() string {
 func (s *HealthService) pingS3(ctx context.Context) string {
 	errPing := s.s3.Ping(ctx)
 	if errPing != nil {
-		s.log.Error("ping s3", "err", errPing)
+		s.log.ErrorContext(ctx, "ping s3", "err", errPing)
 		return statusError
 	}
 	return statusOK
 }
-func (s *HealthService) pingBroker() string {
+func (s *HealthService) pingBroker(ctx context.Context) string {
 	errPing := s.broker.Ping()
 	if errPing != nil {
-		s.log.Error("ping broker", "err", errPing)
+		s.log.ErrorContext(ctx, "ping broker", "err", errPing)
 		return statusError
 	}
 	return statusOK

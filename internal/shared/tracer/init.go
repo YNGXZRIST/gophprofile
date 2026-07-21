@@ -3,12 +3,14 @@ package tracer
 import (
 	"context"
 	"fmt"
+	"gophprofile/internal/shared/env"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 )
 
 func InitTracerProvider(ctx context.Context) (func(context.Context) error, error) {
@@ -19,6 +21,10 @@ func InitTracerProvider(ctx context.Context) (func(context.Context) error, error
 	res, err := resource.New(ctx,
 		resource.WithFromEnv(),
 		resource.WithTelemetrySDK(),
+		resource.WithAttributes(
+			semconv.ServiceNameKey.String(env.ServiceName),
+			semconv.ServiceVersionKey.String(env.Version),
+		),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create resource: %w", err)

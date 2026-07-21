@@ -3,11 +3,15 @@ package main
 import (
 	"context"
 	"fmt"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/tracer"
 	"gophprofile/internal/worker/app"
 	"log"
 	"os/signal"
 	"syscall"
+	"time"
+
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -23,13 +27,27 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	g, gCtx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		a.Start(ctx)
+		return nil
+	})
+	g.Go(func() error {
+		<-gCtx.Done()
+		log.Println("shutting down worker...")
+		ctxShutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
 
-	a.Start(ctx)
+		if errShutdown := a.Shutdown(ctxShutdown); errShutdown != nil {
+			return fmt.Errorf("shutdown: %w", errShutdown)
+		}
 
-	if errShutdown := a.Shutdown(ctx); errShutdown != nil {
-		log.Printf("shutdown error: %v", errShutdown)
+		log.Println("worker stopped")
+		return nil
+	})
+	if errW := g.Wait(); errW != nil {
+		log.Fatal(errW)
 	}
-	log.Println("worker stopped")
 }
 
 func run(ctx context.Context) (*app.App, error) {
@@ -37,7 +55,17 @@ func run(ctx context.Context) (*app.App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("init tracer: %w", err)
 	}
-	a, err := app.Bootstrap(app.WithConfig(), app.WithTracerShutdown(shutdownTracer))
+	lgr, shutdownLogger, errL := logger.InitLoggerProvider(ctx)
+	if errL != nil {
+		return nil, fmt.Errorf("init logger: %w", errL)
+	}
+
+	a, err := app.Bootstrap(
+		app.WithConfig(),
+		app.WithLogger(lgr),
+		app.WithLoggerShutdown(shutdownLogger),
+		app.WithTracerShutdown(shutdownTracer),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)
 	}

@@ -5,6 +5,9 @@ import (
 	"strconv"
 )
 
+const ServiceName = "goph-profile"
+const Version = "1.0.0"
+
 // Get returns the value of the environment variable or fallback if unset or empty.
 func Get(key, fallback string) string {
 	if v, ok := os.LookupEnv(key); ok && v != "" {

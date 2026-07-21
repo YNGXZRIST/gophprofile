@@ -73,5 +73,10 @@ func (a *App) Shutdown(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("tracer shutdown: %w", err))
 		}
 	}
+	if a.deps.shutdownLogger != nil {
+		if err := a.deps.shutdownLogger(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("logger shutdown: %w", err))
+		}
+	}
 	return errors.Join(errs...)
 }

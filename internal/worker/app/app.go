@@ -77,6 +77,11 @@ func (a *App) Shutdown(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 	}
+	if a.deps.shutdownLogger != nil {
+		if err := a.deps.shutdownLogger(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
 
 	return errors.Join(errs...)
 }

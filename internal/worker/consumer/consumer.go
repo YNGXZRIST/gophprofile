@@ -58,7 +58,7 @@ func (c *Consumer) Run(ctx context.Context) {
 func (c *Consumer) subscribe(ctx context.Context, queue string, fn func(context.Context, []byte) error) {
 	msgs, err := c.broker.Consume(queue)
 	if err != nil {
-		c.log.Error("consume", "err", err)
+		c.log.ErrorContext(ctx, "consume", "err", err)
 		return
 	}
 	for {

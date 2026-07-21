@@ -50,3 +50,12 @@ func WithTracerShutdown(fn func(context.Context) error) Option {
 		return nil
 	}
 }
+func WithLoggerShutdown(fn func(context.Context) error) Option {
+	return func(d *appDeps) error {
+		if fn == nil {
+			return errors.New("tracer shutdown is nil")
+		}
+		d.shutdownLogger = fn
+		return nil
+	}
+}

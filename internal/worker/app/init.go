@@ -28,6 +28,7 @@ type appDeps struct {
 	outbox         *repository.OutboxRepository
 	avatar         *repository.AvatarRepository
 	shutdownTracer func(context.Context) error
+	shutdownLogger func(context.Context) error
 }
 type workerRepos struct {
 	outbox *repository.OutboxRepository

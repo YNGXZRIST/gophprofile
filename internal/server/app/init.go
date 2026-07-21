@@ -29,6 +29,7 @@ type appDeps struct {
 	s3             *s3.Client
 	broker         *broker.Broker
 	shutdownTracer func(context.Context) error
+	shutdownLogger func(context.Context) error
 }
 
 func (d *appDeps) checkAndSetLogger() {

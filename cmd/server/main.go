@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"gophprofile/internal/server/app"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/tracer"
 	"log"
 	"os/signal"
@@ -53,7 +54,16 @@ func buildApp(ctx context.Context) (*app.App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("init tracer: %w", err)
 	}
-	a, err := app.Bootstrap(app.WithConfig(), app.WithTracerShutdown(shutdownTracer))
+	lgr, shutdownLogger, errL := logger.InitLoggerProvider(ctx)
+	if errL != nil {
+		return nil, fmt.Errorf("init logger: %w", errL)
+	}
+	a, err := app.Bootstrap(
+		app.WithConfig(),
+		app.WithLogger(lgr),
+		app.WithLoggerShutdown(shutdownLogger),
+		app.WithTracerShutdown(shutdownTracer),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)
 	}

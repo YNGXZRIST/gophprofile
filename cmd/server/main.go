@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"gophprofile/internal/server/app"
+	"gophprofile/internal/shared/env"
 	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/tracer"
 	"log"
@@ -50,11 +51,12 @@ func main() {
 }
 
 func buildApp(ctx context.Context) (*app.App, error) {
-	shutdownTracer, err := tracer.InitTracerProvider(ctx)
+	serviceName := env.Get(env.OtelServiceName, env.ServiceNameServer)
+	shutdownTracer, err := tracer.InitTracerProvider(ctx, serviceName)
 	if err != nil {
 		return nil, fmt.Errorf("init tracer: %w", err)
 	}
-	lgr, shutdownLogger, errL := logger.InitLoggerProvider(ctx)
+	lgr, shutdownLogger, errL := logger.InitLoggerProvider(ctx, serviceName)
 	if errL != nil {
 		return nil, fmt.Errorf("init logger: %w", errL)
 	}

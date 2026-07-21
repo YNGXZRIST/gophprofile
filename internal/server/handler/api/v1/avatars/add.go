@@ -4,6 +4,8 @@ import (
 	"errors"
 	"gophprofile/internal/domain"
 	"gophprofile/internal/server/handler/httpx"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -25,6 +27,12 @@ type errorResponse struct {
 	MaxSize int64  `json:"max_size,omitempty"`
 }
 
+const (
+	AttrFileMimeType = "file.mime_type"
+	AttrFileSize     = "file.size"
+	AttrUserID       = "user.id"
+)
+
 func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "Add")
 	defer span.End()
@@ -33,7 +41,7 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.MissingXUserID})
 		return
 	}
-	span.SetAttributes(attribute.String("user.id", userID))
+	span.SetAttributes(attribute.String(AttrUserID, userID))
 	if err := r.ParseMultipartForm(domain.MaxAvatarSize); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "error parsing multipart form")
@@ -50,25 +58,33 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	mimeType := header.Header.Get("Content-Type")
+	mimeType := header.Header.Get(httpx.ContentType)
 	span.SetAttributes(
-		attribute.String("file.mime_type", mimeType),
-		attribute.Int64("file.size", header.Size),
+		attribute.String(AttrFileMimeType, mimeType),
+		attribute.Int64(AttrFileSize, header.Size),
 	)
-
+	h.log.InfoContext(ctx, "uploading avatar",
+		slog.String(AttrUserID, userID),
+		slog.Int64(AttrFileSize, header.Size),
+		slog.String(AttrFileMimeType, mimeType),
+	)
 	avatar, err := h.svc.Upload(ctx, userID, header.Filename, mimeType, header.Size, file)
 	switch {
 	case errors.Is(err, domain.ErrFileTooLarge):
-		span.SetAttributes(attribute.String("reject.reason", "file_too_large"))
 		httpx.WriteJSON(w, http.StatusRequestEntityTooLarge, errorResponse{Error: "File too large", MaxSize: domain.MaxAvatarSize})
 		return
 	case errors.Is(err, domain.ErrInvalidContentType):
-		span.SetAttributes(attribute.String("reject.reason", "invalid_content_type"))
 		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: "Invalid file format", Details: "Supported formats: jpeg, png, webp"})
 		return
 	case err != nil:
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "upload failed")
+		h.log.ErrorContext(ctx, "avatar upload failed",
+			slog.String(AttrUserID, userID),
+			slog.String(AttrFileMimeType, mimeType),
+			slog.Int64(AttrFileSize, header.Size),
+			slog.Any(logger.Error, err),
+		)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

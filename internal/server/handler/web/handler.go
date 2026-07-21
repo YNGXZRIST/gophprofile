@@ -4,6 +4,7 @@ import (
 	"context"
 	"gophprofile/internal/domain"
 	"io"
+	"log/slog"
 	"net/http"
 )
 
@@ -15,10 +16,11 @@ type Service interface {
 
 type Handler struct {
 	svc Service
+	log *slog.Logger
 }
 
-func NewHandler(svc Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc Service, lgr *slog.Logger) *Handler {
+	return &Handler{svc: svc, log: lgr}
 }
 
 func (h *Handler) Routes() http.Handler {

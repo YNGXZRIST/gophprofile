@@ -96,8 +96,8 @@ func initBroker(url string) (*broker.Broker, error) {
 func (d *appDeps) initServer() (*http.Server, error) {
 	avatarService := d.initAvatarService()
 	router, err := route.New(
-		route.WithAPIV1(v1.NewHandler(avatarService)),
-		route.WithWeb(web.NewHandler(avatarService)),
+		route.WithAPIV1(v1.NewHandler(avatarService, d.log)),
+		route.WithWeb(web.NewHandler(avatarService, d.log)),
 		route.WithOps(ops.NewHandler(d.initHealthService(), d.log)),
 	)
 	if err != nil {

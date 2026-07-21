@@ -14,16 +14,16 @@ type Flags struct {
 
 func Load() *Flags {
 	return &Flags{
-		ServerAddr:  env.Get("SERVER_ADDR", ":8080"),
-		DatabaseDSN: env.Get("DATABASE_DSN", "postgres://avatars:avatars@localhost:5432/avatars?sslmode=disable"),
-		RabbitMQURL: env.Get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+		ServerAddr:  env.Get(env.ServerAddr, ":8080"),
+		DatabaseDSN: env.Get(env.DatabaseDSN, "postgres://avatars:avatars@localhost:5432/avatars?sslmode=disable"),
+		RabbitMQURL: env.Get(env.RabbitMQURL, "amqp://guest:guest@localhost:5672/"),
 		S3: s3.Config{
-			Endpoint:  env.Get("S3_ENDPOINT", "localhost:9000"),
-			AccessKey: env.Get("S3_ACCESS_KEY", "minioadmin"),
-			SecretKey: env.Get("S3_SECRET_KEY", "minioadmin"),
-			Bucket:    env.Get("S3_BUCKET", "avatars"),
-			Region:    env.Get("S3_REGION", "us-east-1"),
-			UseSSL:    env.GetBool("S3_USE_SSL", false),
+			Endpoint:  env.Get(env.S3Endpoint, "localhost:9000"),
+			AccessKey: env.Get(env.S3AccessKey, "minioadmin"),
+			SecretKey: env.Get(env.S3SecretKey, "minioadmin"),
+			Bucket:    env.Get(env.S3Bucket, "avatars"),
+			Region:    env.Get(env.S3Region, "us-east-1"),
+			UseSSL:    env.GetBool(env.S3UseSSL, false),
 		},
 	}
 }

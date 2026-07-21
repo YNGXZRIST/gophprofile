@@ -3,12 +3,19 @@ package users
 import (
 	"errors"
 	"gophprofile/internal/domain"
+	"gophprofile/internal/server/handler/api/v1/avatars"
 	"gophprofile/internal/server/handler/httpx"
 	"gophprofile/internal/server/middleware"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
 	"net/http"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+)
+
+const (
+	AttrCallerId = "caller.id"
 )
 
 func (h *Handler) Avatar(w http.ResponseWriter, r *http.Request) {
@@ -38,8 +45,10 @@ func (h *Handler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := r.PathValue("userID")
-	span.SetAttributes(attribute.String("user.id", userID))
-	span.SetAttributes(attribute.String("caller.id", callerID))
+	span.SetAttributes(
+		attribute.String(avatars.AttrUserID, userID),
+		attribute.String(AttrCallerId, callerID),
+	)
 	if callerID != userID {
 		httpx.WriteJSON(w, http.StatusForbidden, errorResponse{Error: httpx.Forbiden, Details: httpx.ForbiddenDetails})
 		return
@@ -52,6 +61,12 @@ func (h *Handler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "error deleting user avatar")
+		h.log.ErrorContext(ctx, "error deleting user avatar",
+			slog.Any(logger.Error, err),
+			slog.String(AttrCallerId, callerID),
+			slog.String(avatars.AttrUserID, userID),
+		)
+
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

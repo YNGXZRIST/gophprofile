@@ -4,6 +4,8 @@ import (
 	"errors"
 	"gophprofile/internal/domain"
 	"gophprofile/internal/server/handler/httpx"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -45,7 +47,11 @@ func (h *Handler) Metadata(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "internal server error")
+		span.SetStatus(codes.Error, "svc getMetadata got failed")
+		h.log.ErrorContext(ctx, "svc getMetadata got failed",
+			slog.String(AttrID, id),
+			slog.Any(logger.Error, err),
+		)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

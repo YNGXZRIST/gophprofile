@@ -59,7 +59,7 @@ func (c *Consumer) Run(ctx context.Context) {
 func (c *Consumer) subscribe(ctx context.Context, queue string, fn func(context.Context, []byte) error) {
 	msgs, err := c.broker.Consume(queue)
 	if err != nil {
-		c.log.ErrorContext(ctx, "consume", slog.Any(logger.Err, err))
+		c.log.ErrorContext(ctx, "get consume errors", slog.Any(logger.Error, err))
 		return
 	}
 	for {
@@ -72,7 +72,7 @@ func (c *Consumer) subscribe(ctx context.Context, queue string, fn func(context.
 			}
 			err = c.handleEvent(ctx, queue, msg, fn)
 			if err != nil {
-				c.log.ErrorContext(ctx, "handleEvent", slog.Any(logger.Err, err))
+				c.log.ErrorContext(ctx, "handleEvent", slog.Any(logger.Error, err), slog.Any("msg", msg))
 			}
 		}
 	}
@@ -92,6 +92,7 @@ func (c *Consumer) handleEvent(ctxE context.Context, queue string, msg amqp.Deli
 		attribute.String("messaging.destination.name", queue),
 		attribute.String("messaging.message.id", msg.MessageId),
 	)
+	c.log.InfoContext(ctx, "processing message", slog.Any("message", msg))
 	if err := fn(ctx, msg.Body); err != nil {
 
 		errs = append(errs, err)

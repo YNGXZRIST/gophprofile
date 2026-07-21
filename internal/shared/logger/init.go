@@ -13,7 +13,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 )
 
-func InitLoggerProvider(ctx context.Context) (*slog.Logger, func(context.Context) error, error) {
+func InitLoggerProvider(ctx context.Context, serviceName string) (*slog.Logger, func(context.Context) error, error) {
 	exporter, err := otlploggrpc.New(ctx)
 	if err != nil {
 		log.Fatalf("failed to create OTLP log exporter: %v", err)
@@ -22,7 +22,7 @@ func InitLoggerProvider(ctx context.Context) (*slog.Logger, func(context.Context
 		resource.WithFromEnv(),
 		resource.WithTelemetrySDK(),
 		resource.WithAttributes(
-			semconv.ServiceNameKey.String(env.ServiceName),
+			semconv.ServiceNameKey.String(serviceName),
 			semconv.ServiceVersionKey.String(env.Version),
 		),
 	)
@@ -34,7 +34,7 @@ func InitLoggerProvider(ctx context.Context) (*slog.Logger, func(context.Context
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
 	)
 	handler := otelslog.NewHandler(
-		env.ServiceName,
+		serviceName,
 		otelslog.WithLoggerProvider(loggerProvider),
 	)
 	logger := slog.New(handler)

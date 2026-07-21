@@ -13,7 +13,7 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	bytes, err := json.Marshal(report)
 	if err != nil {
-		h.log.ErrorContext(ctx, "marshal health response", slog.Any(logger.Err, err))
+		h.log.ErrorContext(ctx, "marshal health response", slog.Any(logger.Error, err))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -23,6 +23,6 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	if _, err = w.Write(bytes); err != nil {
-		h.log.ErrorContext(ctx, "write health response", slog.Any(logger.Err, err))
+		h.log.ErrorContext(ctx, "write health response", slog.Any(logger.Error, err))
 	}
 }

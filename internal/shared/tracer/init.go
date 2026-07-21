@@ -13,7 +13,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 )
 
-func InitTracerProvider(ctx context.Context) (func(context.Context) error, error) {
+func InitTracerProvider(ctx context.Context, serviceName string) (func(context.Context) error, error) {
 	exporter, err := otlptracegrpc.New(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("create OTLP trace exporter: %w", err)
@@ -22,7 +22,7 @@ func InitTracerProvider(ctx context.Context) (func(context.Context) error, error
 		resource.WithFromEnv(),
 		resource.WithTelemetrySDK(),
 		resource.WithAttributes(
-			semconv.ServiceNameKey.String(env.ServiceName),
+			semconv.ServiceNameKey.String(serviceName),
 			semconv.ServiceVersionKey.String(env.Version),
 		),
 	)

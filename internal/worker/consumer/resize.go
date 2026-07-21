@@ -58,7 +58,7 @@ func (c *Consumer) resize(ctxR context.Context, body []byte) error {
 		if errS := c.avatar.SetStatus(ctx, event.AvatarID, domain.StatusFailed); errS != nil {
 			span.RecordError(errS)
 			span.AddEvent("error setting avatar status")
-			c.log.ErrorContext(ctx, "set failed status", slog.String("avatar.id", event.AvatarID), slog.Any(logger.Err, err))
+			c.log.ErrorContext(ctx, "set failed status", slog.String("avatar.id", event.AvatarID), slog.Any(logger.Error, err))
 		}
 		return err
 	}

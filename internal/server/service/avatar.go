@@ -104,7 +104,7 @@ func (s *AvatarService) Upload(ctxP context.Context, userID, fileName, mimeType 
 		if errD != nil {
 			span.RecordError(errD)
 			span.AddEvent("orphaned s3 object", trace.WithAttributes(attribute.String("s3.key", objectKey)))
-			s.log.ErrorContext(ctx, "failed deleting avatar", slog.String("s3.key", objectKey), slog.Any(logger.Err, errD))
+			s.log.ErrorContext(ctx, "failed deleting avatar", slog.String("s3.key", objectKey), slog.Any(logger.Error, errD))
 		}
 		return nil, labelerrors.NewLabelError("AvatarService.Upload.Tx", err)
 	}

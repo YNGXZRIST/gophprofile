@@ -5,10 +5,16 @@ import (
 	"gophprofile/internal/domain"
 	"gophprofile/internal/server/handler/httpx"
 	"gophprofile/internal/server/middleware"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
 	"net/http"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+)
+
+const (
+	AttrID = "id"
 )
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +35,11 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "internal server error")
+		span.SetStatus(codes.Error, "svc get failed")
+		h.log.ErrorContext(ctx, "avatar delete failed",
+			slog.String(AttrUserID, userID),
+			slog.Any(logger.Error, err),
+		)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -40,7 +50,12 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = h.svc.Delete(ctx, id); err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "delete failed")
+		span.SetStatus(codes.Error, "svc delete failed")
+		h.log.ErrorContext(ctx, "avatar delete failed",
+			slog.String(AttrUserID, userID),
+			slog.String(AttrID, id),
+			slog.Any(logger.Error, err),
+		)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

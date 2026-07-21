@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 	"gophprofile/internal/domain"
+	"log/slog"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
@@ -18,8 +19,13 @@ type Service interface {
 type Handler struct {
 	svc    Service
 	tracer trace.Tracer
+	log    *slog.Logger
 }
 
-func NewHandler(svc Service) *Handler {
-	return &Handler{svc: svc, tracer: otel.Tracer("gophprofile/internal/server/handler/user")}
+func NewHandler(svc Service, lgr *slog.Logger) *Handler {
+	return &Handler{
+		svc:    svc,
+		log:    lgr,
+		tracer: otel.Tracer("gophprofile/internal/server/handler/user"),
+	}
 }

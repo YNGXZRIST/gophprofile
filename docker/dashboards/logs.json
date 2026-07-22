@@ -56,7 +56,7 @@
           "refId": "A"
         }
       ],
-      "title": "New panel",
+      "title": "Logs (worker)",
       "type": "logs"
     },
     {
@@ -98,13 +98,13 @@
           "refId": "A"
         }
       ],
-      "title": "Logs",
+      "title": "Logs (server)",
       "type": "logs"
     }
   ],
   "preload": false,
   "schemaVersion": 42,
-  "tags": [],
+  "tags": ["logs"],
   "templating": {
     "list": []
   },

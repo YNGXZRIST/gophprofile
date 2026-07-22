@@ -14,3 +14,8 @@ scrape_configs:
     metrics_path: /minio/v2/metrics/cluster
     static_configs:
       - targets: ['minio:9000']
+
+  - job_name: 'minio-bucket'
+    metrics_path: /minio/v2/metrics/bucket
+    static_configs:
+      - targets: ['minio:9000']

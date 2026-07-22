@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"gophprofile/internal/repository"
 	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/worker/metrics"
 	"log"
 	"time"
 
@@ -13,12 +14,17 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 )
 
 const limit = 100
 const labelPublisher = "Publisher"
+const (
+	StatusSuccess = "success"
+	StatusFailed  = "failed"
+)
 
 type outboxRepo interface {
 	FetchUnpublished(ctx context.Context, limit int) ([]repository.OutboxMessage, error)
@@ -74,7 +80,7 @@ func (p *Publisher) processBatch(ctx context.Context) {
 		}
 	}
 }
-func (p *Publisher) publishEvent(ctx context.Context, event repository.OutboxMessage) error {
+func (p *Publisher) publishEvent(ctx context.Context, event repository.OutboxMessage) (err error) {
 	carrier, headers, err := getEventHeaders(event.Headers)
 	if err != nil {
 		return fmt.Errorf("get event headers: %w", err)
@@ -82,6 +88,16 @@ func (p *Publisher) publishEvent(ctx context.Context, event repository.OutboxMes
 	msgCtx := otel.GetTextMapPropagator().Extract(ctx, carrier)
 	msgCtx, span := tracer.Start(msgCtx, "publish "+event.Queue, trace.WithSpanKind(trace.SpanKindProducer))
 	defer span.End()
+	defer func() {
+		status := StatusSuccess
+		if err != nil {
+			status = StatusFailed
+		}
+		metrics.TasksProcessed.Add(msgCtx, 1, metric.WithAttributes(
+			attribute.String("queue", event.Queue),
+			attribute.String("status", status),
+		))
+	}()
 	span.SetAttributes(attribute.String("publish.queue", event.Queue), attribute.String("publish.id", event.ID))
 	if err = p.broker.PublishRaw(msgCtx, event.Queue, event.ID, event.Payload, headers); err != nil {
 		span.RecordError(err)

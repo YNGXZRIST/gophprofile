@@ -6,17 +6,25 @@ import (
 	"encoding/hex"
 	"fmt"
 	"gophprofile/internal/domain"
+	m "gophprofile/internal/server/metrics"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/s3"
 	"io"
 	"log/slog"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
+)
+
+const (
+	success = "success"
+	failure = "failure"
 )
 
 type AvatarService struct {
@@ -76,12 +84,24 @@ func (s *AvatarService) Upload(ctxP context.Context, userID, fileName, mimeType 
 		UploadStatus:     domain.StatusUploading,
 		ProcessingStatus: domain.StatusPending,
 	}
+	timer := time.Now()
 
 	if err = s.s3.Upload(ctx, s3.AvatarsBucket, objectKey, body); err != nil {
+		m.UploadDuration.Record(ctx, time.Since(timer).Seconds(),
+			metric.WithAttributes(
+				attribute.String("status", failure),
+			))
 		span.RecordError(labelerrors.NewLabelError("AvatarService.Upload.S3", err))
 		span.SetStatus(codes.Error, "s3 upload failed")
 		return nil, labelerrors.NewLabelError("AvatarService.Upload", err)
 	}
+	m.UploadDuration.Record(ctx, time.Since(timer).Seconds(),
+		metric.WithAttributes(
+			attribute.String("status", success),
+		))
+	m.TotalAvatarsUpload.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("key", objectKey),
+	))
 	avatar.UploadStatus = domain.StatusReady
 
 	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {

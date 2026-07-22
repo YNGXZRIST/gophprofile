@@ -15,6 +15,7 @@ datasources:
     type: prometheus
     access: proxy
     url: http://prometheus:9090
+    uid: prometheus
     editable: true
     jsonData:
       httpMethod: POST
@@ -23,4 +24,5 @@ datasources:
     type: jaeger
     access: proxy
     url: http://jaeger:16686
+    uid: jaeger
     editable: true

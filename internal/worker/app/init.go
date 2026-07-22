@@ -20,15 +20,16 @@ import (
 const publishInterval = 5 * time.Second
 
 type appDeps struct {
-	cfg            *config.Flags
-	log            *slog.Logger
-	db             *conn.DB
-	s3             *s3.Client
-	broker         *broker.Broker
-	outbox         *repository.OutboxRepository
-	avatar         *repository.AvatarRepository
-	shutdownTracer func(context.Context) error
-	shutdownLogger func(context.Context) error
+	cfg             *config.Flags
+	log             *slog.Logger
+	db              *conn.DB
+	s3              *s3.Client
+	broker          *broker.Broker
+	outbox          *repository.OutboxRepository
+	avatar          *repository.AvatarRepository
+	shutdownTracer  func(context.Context) error
+	shutdownLogger  func(context.Context) error
+	shutdownMetrics func(context.Context) error
 }
 type workerRepos struct {
 	outbox *repository.OutboxRepository

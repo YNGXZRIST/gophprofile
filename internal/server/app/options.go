@@ -58,3 +58,12 @@ func WithLoggerShutdown(fn func(context.Context) error) Option {
 		return nil
 	}
 }
+func WithMetricsShutdown(fn func(context.Context) error) Option {
+	return func(d *appDeps) error {
+		if fn == nil {
+			return errors.New("metrics shutdown is nil")
+		}
+		d.shutdownMetrics = fn
+		return nil
+	}
+}

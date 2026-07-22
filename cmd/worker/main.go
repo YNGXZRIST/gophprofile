@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"gophprofile/internal/shared/env"
 	"gophprofile/internal/shared/logger"
+	"gophprofile/internal/shared/metrics"
 	"gophprofile/internal/shared/tracer"
 	"gophprofile/internal/worker/app"
 	"log"
@@ -61,12 +62,17 @@ func run(ctx context.Context) (*app.App, error) {
 	if errL != nil {
 		return nil, fmt.Errorf("init logger: %w", errL)
 	}
+	shutdownMetrics, err := metrics.InitMetricsProvider(ctx, serviceName)
+	if err != nil {
+		return nil, fmt.Errorf("init metrics: %w", err)
+	}
 
 	a, err := app.Bootstrap(
 		app.WithConfig(),
 		app.WithLogger(lgr),
 		app.WithLoggerShutdown(shutdownLogger),
 		app.WithTracerShutdown(shutdownTracer),
+		app.WithMetricsShutdown(shutdownMetrics),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)

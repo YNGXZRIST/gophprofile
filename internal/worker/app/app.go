@@ -82,6 +82,11 @@ func (a *App) Shutdown(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 	}
+	if a.deps.shutdownMetrics != nil {
+		if err := a.deps.shutdownMetrics(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
 
 	return errors.Join(errs...)
 }

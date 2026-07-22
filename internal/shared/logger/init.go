@@ -2,8 +2,8 @@ package logger
 
 import (
 	"context"
+	"fmt"
 	"gophprofile/internal/shared/env"
-	"log"
 	"log/slog"
 
 	"go.opentelemetry.io/contrib/bridges/otelslog"
@@ -16,7 +16,7 @@ import (
 func InitLoggerProvider(ctx context.Context, serviceName string) (*slog.Logger, func(context.Context) error, error) {
 	exporter, err := otlploggrpc.New(ctx)
 	if err != nil {
-		log.Fatalf("failed to create OTLP log exporter: %v", err)
+		return nil, nil, fmt.Errorf("create OTLP log exporter: %w", err)
 	}
 	res, err := resource.New(ctx,
 		resource.WithFromEnv(),
@@ -27,7 +27,7 @@ func InitLoggerProvider(ctx context.Context, serviceName string) (*slog.Logger, 
 		),
 	)
 	if err != nil {
-		log.Fatalf("failed to create resource: %v", err)
+		return nil, nil, fmt.Errorf("create resource: %w", err)
 	}
 	loggerProvider := sdklog.NewLoggerProvider(
 		sdklog.WithResource(res),

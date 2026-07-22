@@ -24,7 +24,6 @@ func New(opts ...Option) (http.Handler, error) {
 	if o.web != nil {
 		mux.Handle("/web/", http.StripPrefix("/web", o.web.Routes()))
 	}
-
 	return otelhttp.NewHandler(mux, "http",
 		otelhttp.WithMessageEvents(otelhttp.ReadEvents, otelhttp.WriteEvents),
 		otelhttp.WithFilter(func(r *http.Request) bool {

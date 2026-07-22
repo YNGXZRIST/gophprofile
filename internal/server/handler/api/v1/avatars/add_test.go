@@ -41,7 +41,7 @@ func newMultipartRequest(t *testing.T, fieldName, fileName, contentType, content
 }
 
 func TestAdd_MissingUserID(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/avatars", nil)
 	rec := httptest.NewRecorder()
 
@@ -53,7 +53,7 @@ func TestAdd_MissingUserID(t *testing.T) {
 }
 
 func TestAdd_InvalidMultipart(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/avatars", strings.NewReader("not multipart"))
 	req.Header.Set("Content-Type", "multipart/form-data; boundary=xxx")
 	req.Header.Set("X-User-ID", "user-1")
@@ -74,7 +74,7 @@ func TestAdd_InvalidMultipart(t *testing.T) {
 }
 
 func TestAdd_MissingFile(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
 	if err := writer.WriteField("other", "value"); err != nil {
@@ -107,7 +107,7 @@ func TestAdd_FileTooLarge(t *testing.T) {
 		uploadFn: func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
 			return nil, domain.ErrFileTooLarge
 		},
-	})
+	}, testLog)
 	req := newMultipartRequest(t, "file", "a.png", "image/png", "data", "user-1")
 	rec := httptest.NewRecorder()
 
@@ -133,7 +133,7 @@ func TestAdd_InvalidContentType(t *testing.T) {
 		uploadFn: func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
 			return nil, domain.ErrInvalidContentType
 		},
-	})
+	}, testLog)
 	req := newMultipartRequest(t, "file", "a.txt", "text/plain", "data", "user-1")
 	rec := httptest.NewRecorder()
 
@@ -156,7 +156,7 @@ func TestAdd_InternalError(t *testing.T) {
 		uploadFn: func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
 			return nil, io.ErrUnexpectedEOF
 		},
-	})
+	}, testLog)
 	req := newMultipartRequest(t, "file", "a.png", "image/png", "data", "user-1")
 	rec := httptest.NewRecorder()
 
@@ -181,7 +181,7 @@ func TestAdd_Success(t *testing.T) {
 				CreatedAt:        created,
 			}, nil
 		},
-	})
+	}, testLog)
 	req := newMultipartRequest(t, "image", "photo.png", "image/png", "payload", "user-42")
 	rec := httptest.NewRecorder()
 

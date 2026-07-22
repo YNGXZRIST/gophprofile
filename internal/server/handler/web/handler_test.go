@@ -3,7 +3,9 @@ package web
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +14,8 @@ import (
 
 	"gophprofile/internal/domain"
 )
+
+var testLog = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 type mockService struct {
 	uploadFunc func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error)
@@ -52,7 +56,7 @@ func multipartUpload(t *testing.T, fields map[string]string, fileField, fileName
 
 func TestNewHandler(t *testing.T) {
 	svc := &mockService{}
-	h := NewHandler(svc)
+	h := NewHandler(svc, testLog)
 	if h == nil {
 		t.Fatal("expected non-nil handler")
 	}
@@ -62,7 +66,7 @@ func TestNewHandler(t *testing.T) {
 }
 
 func TestUploadForm(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/upload", nil)
 
@@ -80,7 +84,7 @@ func TestUploadForm(t *testing.T) {
 }
 
 func TestRoutesUploadForm(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	srv := httptest.NewServer(h.Routes())
 	defer srv.Close()
 
@@ -100,7 +104,7 @@ func TestRoutesUploadForm(t *testing.T) {
 }
 
 func TestUploadSubmitInvalidForm(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(""))
 	req.Header.Set("Content-Type", "text/plain")
@@ -113,7 +117,7 @@ func TestUploadSubmitInvalidForm(t *testing.T) {
 }
 
 func TestUploadSubmitMissingUserID(t *testing.T) {
-	h := NewHandler(&mockService{})
+	h := NewHandler(&mockService{}, testLog)
 	body, ct := multipartUpload(t, nil, "image", "a.jpg", []byte("data"))
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/upload", body)
@@ -136,7 +140,7 @@ func TestUploadSubmitSuccess(t *testing.T) {
 			}
 			return &domain.Avatar{ID: "a1", UserID: userID}, nil
 		},
-	})
+	}, testLog)
 	body, ct := multipartUpload(t, map[string]string{"userId": "user-1"}, "image", "a.jpg", []byte("data"))
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/upload", body)
@@ -157,7 +161,7 @@ func TestGallerySuccess(t *testing.T) {
 		listFunc: func(ctx context.Context, userID string) ([]domain.Avatar, error) {
 			return []domain.Avatar{{ID: "a1", ProcessingStatus: domain.StatusSuccess}}, nil
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/gallery/user-1", nil)
 	req.SetPathValue("userID", "user-1")
@@ -180,7 +184,7 @@ func TestGalleryEmpty(t *testing.T) {
 		listFunc: func(ctx context.Context, userID string) ([]domain.Avatar, error) {
 			return nil, nil
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/gallery/user-1", nil)
 	req.SetPathValue("userID", "user-1")
@@ -192,5 +196,90 @@ func TestGalleryEmpty(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "No avatars yet") {
 		t.Fatalf("expected empty-state text, got %q", rec.Body.String())
+	}
+}
+
+func TestGalleryError(t *testing.T) {
+	h := NewHandler(&mockService{
+		listFunc: func(ctx context.Context, userID string) ([]domain.Avatar, error) {
+			return nil, errors.New("db down")
+		},
+	}, testLog)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/gallery/user-1", nil)
+	req.SetPathValue("userID", "user-1")
+
+	h.Gallery(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
+	}
+}
+
+func TestUploadSubmitMissingFile(t *testing.T) {
+	h := NewHandler(&mockService{}, testLog)
+	body, ct := multipartUpload(t, map[string]string{"userId": "user-1"}, "", "", nil)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/upload", body)
+	req.Header.Set("Content-Type", ct)
+
+	h.UploadSubmit(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for missing file, got %d", rec.Code)
+	}
+}
+
+func TestUploadSubmitFileTooLarge(t *testing.T) {
+	h := NewHandler(&mockService{
+		uploadFunc: func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
+			return nil, domain.ErrFileTooLarge
+		},
+	}, testLog)
+	body, ct := multipartUpload(t, map[string]string{"userId": "user-1"}, "image", "a.jpg", []byte("data"))
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/upload", body)
+	req.Header.Set("Content-Type", ct)
+
+	h.UploadSubmit(rec, req)
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413, got %d", rec.Code)
+	}
+}
+
+func TestUploadSubmitInvalidContentType(t *testing.T) {
+	h := NewHandler(&mockService{
+		uploadFunc: func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
+			return nil, domain.ErrInvalidContentType
+		},
+	}, testLog)
+	body, ct := multipartUpload(t, map[string]string{"userId": "user-1"}, "image", "a.txt", []byte("data"))
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/upload", body)
+	req.Header.Set("Content-Type", ct)
+
+	h.UploadSubmit(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rec.Code)
+	}
+}
+
+func TestUploadSubmitInternalError(t *testing.T) {
+	h := NewHandler(&mockService{
+		uploadFunc: func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
+			return nil, errors.New("boom")
+		},
+	}, testLog)
+	body, ct := multipartUpload(t, map[string]string{"userId": "user-1"}, "image", "a.jpg", []byte("data"))
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/upload", body)
+	req.Header.Set("Content-Type", ct)
+
+	h.UploadSubmit(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
 	}
 }

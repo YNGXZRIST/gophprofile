@@ -27,7 +27,7 @@ func TestGet_Binary(t *testing.T) {
 			gotSize = size
 			return payload, "image/png", nil
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 
 	h.Get(rec, newGetRequest("avatar-1", ""))
@@ -59,7 +59,7 @@ func TestGet_ThumbnailSize(t *testing.T) {
 			gotSize = size
 			return []byte("thumb"), "image/jpeg", nil
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 
 	h.Get(rec, newGetRequest("avatar-1", domain.Size300))
@@ -78,7 +78,7 @@ func TestGet_NotModified(t *testing.T) {
 		imageFn: func(ctx context.Context, id, size string) ([]byte, string, error) {
 			return payload, "image/jpeg", nil
 		},
-	})
+	}, testLog)
 
 	first := httptest.NewRecorder()
 	h.Get(first, newGetRequest("avatar-1", ""))
@@ -105,7 +105,7 @@ func TestGet_NotFound(t *testing.T) {
 		imageFn: func(ctx context.Context, id, size string) ([]byte, string, error) {
 			return nil, "", domain.ErrNotFound
 		},
-	})
+	}, testLog)
 	rec := httptest.NewRecorder()
 
 	h.Get(rec, newGetRequest("missing", ""))

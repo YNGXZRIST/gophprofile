@@ -78,18 +78,16 @@ func (c *Consumer) process(ctxP context.Context, event broker.AvatarUploadEvent)
 	}
 	_, span := tracer.Start(ctxP, "image.Decode")
 	defer span.End()
-	src, _, err := image.Decode(bytes.NewReader(b))
-	if err != nil {
-		span.RecordError(err)
+	src, _, errD := image.Decode(bytes.NewReader(b))
+	if errD != nil {
+		span.RecordError(errD)
 		span.SetStatus(codes.Error, "error decoding image")
-		span.End()
-		return resizeResult{}, labelerrors.NewLabelError("Consumer.Resize.Decode", err)
+		return resizeResult{}, labelerrors.NewLabelError("Consumer.Resize.Decode", errD)
 	}
-	span.End()
 
-	thumbs, err := c.getThumbnails(ctxP, event.S3Key, src)
-	if err != nil {
-		return resizeResult{}, err
+	thumbs, errR := c.getThumbnails(ctxP, event.S3Key, src)
+	if errR != nil {
+		return resizeResult{}, errR
 	}
 
 	keys := make(domain.ThumbnailKeys, len(thumbs))

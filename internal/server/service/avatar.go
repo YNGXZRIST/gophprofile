@@ -100,13 +100,13 @@ func (s *AvatarService) Upload(ctxP context.Context, userID, fileName, mimeType 
 			attribute.String("status", success),
 		))
 	m.TotalAvatarsUpload.Add(ctx, 1, metric.WithAttributes(
-		attribute.String("key", objectKey),
+		attribute.String("status", success),
 	))
 	avatar.UploadStatus = domain.StatusReady
 
 	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
 
-		if errTx := s.repository.Add(ctx, avatar); err != nil {
+		if errTx := s.repository.Add(ctx, avatar); errTx != nil {
 			return errTx
 		}
 
@@ -178,6 +178,7 @@ func (s *AvatarService) Image(ctx context.Context, id, size string) ([]byte, str
 // Delete removes a single avatar by its id.
 func (s *AvatarService) Delete(ctxD context.Context, id string) error {
 	ctx, span := tracer.Start(ctxD, "AvatarService.Delete")
+	defer span.End()
 	avatar, err := s.repository.Get(ctx, id)
 	if err != nil {
 		span.RecordError(err)

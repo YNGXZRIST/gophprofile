@@ -39,6 +39,9 @@ func NewConsumer(props Props) *Consumer {
 	}
 }
 
+const messageId = "messaging.destination.name"
+const messageQueue = "messaging.destination.name"
+
 var tracer = otel.Tracer("gophprofile/internal/worker/consumer")
 
 func (c *Consumer) Run(ctx context.Context) {
@@ -89,10 +92,12 @@ func (c *Consumer) handleEvent(ctxE context.Context, queue string, msg amqp.Deli
 	ctx, span := tracer.Start(ctx, "process "+queue, trace.WithSpanKind(trace.SpanKindConsumer))
 	defer span.End()
 	span.SetAttributes(
-		attribute.String("messaging.destination.name", queue),
-		attribute.String("messaging.message.id", msg.MessageId),
+		attribute.String(messageQueue, queue),
+		attribute.String(messageId, msg.MessageId),
 	)
-	c.log.InfoContext(ctx, "processing message", slog.Any("message", msg))
+	c.log.InfoContext(ctx, "processing message",
+		slog.String(messageQueue, queue),
+		slog.String(messageId, msg.MessageId))
 	if err := fn(ctx, msg.Body); err != nil {
 
 		errs = append(errs, err)

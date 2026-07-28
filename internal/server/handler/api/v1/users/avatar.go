@@ -20,6 +20,7 @@ const (
 
 func (h *Handler) Avatar(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "Avatar")
+	defer span.End()
 	userID := r.PathValue("userID")
 	span.SetAttributes(attribute.String("user.id", userID))
 	avatar, err := h.svc.GetUserAvatar(ctx, userID)
@@ -38,7 +39,7 @@ func (h *Handler) Avatar(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "DeleteAvatar")
-
+	defer span.End()
 	callerID, _ := ctx.Value(middleware.CtxXUserID).(string)
 	if callerID == "" {
 		httpx.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: httpx.MissingXUserID})
@@ -53,7 +54,7 @@ func (h *Handler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusForbidden, errorResponse{Error: httpx.Forbiden, Details: httpx.ForbiddenDetails})
 		return
 	}
-	err := h.svc.DeleteUserAvatar(r.Context(), userID)
+	err := h.svc.DeleteUserAvatar(ctx, userID)
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		httpx.WriteJSON(w, http.StatusNotFound, errorResponse{Error: httpx.AvatarNotFound})

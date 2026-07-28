@@ -2,17 +2,18 @@ package ops
 
 import (
 	"encoding/json"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
 	"net/http"
-
-	"gophprofile/internal/shared/errors/labelerrors"
 )
 
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
-	report := h.service.HealthCheck(r.Context())
+	ctx := r.Context()
+	report := h.service.HealthCheck(ctx)
 	w.Header().Set("Content-Type", "application/json")
 	bytes, err := json.Marshal(report)
 	if err != nil {
-		h.log.Error("marshal health response", "err", labelerrors.NewLabelError(labelOps+".Health.Marshal", err))
+		h.log.ErrorContext(ctx, "marshal health response", slog.Any(logger.Error, err))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -22,6 +23,6 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	if _, err = w.Write(bytes); err != nil {
-		h.log.Error("write health response", "err", labelerrors.NewLabelError(labelOps+".Health.Write", err))
+		h.log.ErrorContext(ctx, "write health response", slog.Any(logger.Error, err))
 	}
 }

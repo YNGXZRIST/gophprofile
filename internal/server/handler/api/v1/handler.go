@@ -4,6 +4,7 @@ import (
 	"gophprofile/internal/server/handler/api/v1/avatars"
 	"gophprofile/internal/server/handler/api/v1/users"
 	"gophprofile/internal/server/service"
+	"log/slog"
 )
 
 type Handler struct {
@@ -11,9 +12,9 @@ type Handler struct {
 	users   *users.Handler
 }
 
-func NewHandler(serv *service.AvatarService) *Handler {
+func NewHandler(serv *service.AvatarService, lgr *slog.Logger) *Handler {
 	return &Handler{
-		avatars: avatars.NewHandler(serv),
-		users:   users.NewHandler(serv),
+		avatars: avatars.NewHandler(serv, lgr),
+		users:   users.NewHandler(serv, lgr),
 	}
 }

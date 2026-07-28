@@ -1,9 +1,8 @@
 package v1
 
 import (
-	"net/http"
-
 	"gophprofile/internal/server/middleware"
+	"net/http"
 )
 
 func (h *Handler) Routes() http.Handler {

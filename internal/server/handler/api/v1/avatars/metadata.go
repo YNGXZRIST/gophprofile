@@ -4,8 +4,13 @@ import (
 	"errors"
 	"gophprofile/internal/domain"
 	"gophprofile/internal/server/handler/httpx"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
 	"net/http"
 	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 type dimensions struct {
@@ -31,17 +36,25 @@ type metadataResponse struct {
 }
 
 func (h *Handler) Metadata(w http.ResponseWriter, r *http.Request) {
+	ctx, span := h.tracer.Start(r.Context(), "Metadata")
+	defer span.End()
 	id := r.PathValue("id")
-	avatar, err := h.svc.Metadata(r.Context(), id)
-	if errors.Is(err, domain.ErrNotFound) {
+	span.SetAttributes(attribute.String("avatar.id", id))
+	avatar, err := h.svc.Metadata(ctx, id)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
 		httpx.WriteJSON(w, http.StatusNotFound, errorResponse{Error: httpx.AvatarNotFound})
 		return
-	}
-	if err != nil {
+	case err != nil:
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "svc getMetadata got failed")
+		h.log.ErrorContext(ctx, "svc getMetadata got failed",
+			slog.String(AttrID, id),
+			slog.Any(logger.Error, err),
+		)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-
 	thumbnails := make([]thumbnail, 0, len(avatar.ThumbnailKeys))
 	for size, key := range avatar.ThumbnailKeys {
 		thumbnails = append(thumbnails, thumbnail{Size: size, URL: key})

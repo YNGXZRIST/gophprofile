@@ -2,10 +2,10 @@ package web
 
 import (
 	"context"
-	"io"
-	"net/http"
-
 	"gophprofile/internal/domain"
+	"io"
+	"log/slog"
+	"net/http"
 )
 
 // Service is the narrow set of avatar operations the web handler needs.
@@ -16,10 +16,11 @@ type Service interface {
 
 type Handler struct {
 	svc Service
+	log *slog.Logger
 }
 
-func NewHandler(svc Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc Service, lgr *slog.Logger) *Handler {
+	return &Handler{svc: svc, log: lgr}
 }
 
 func (h *Handler) Routes() http.Handler {

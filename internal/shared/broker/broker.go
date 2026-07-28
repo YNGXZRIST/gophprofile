@@ -2,7 +2,6 @@ package broker
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"gophprofile/internal/shared/errors/labelerrors"
@@ -106,21 +105,14 @@ func (b *Broker) PublishWithContext(ctx context.Context, exchange string, key st
 	return nil
 }
 
-// PublishJSON marshals the payload and publishes it to the direct exchange bound to the queue.
-func (b *Broker) PublishJSON(ctx context.Context, queue string, payload any) error {
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return labelerrors.NewLabelError(labelBroker+".PublishJSON.Marshal", err)
-	}
-	return b.PublishRaw(ctx, queue, body)
-}
-
 // PublishRaw publishes an already-serialized body to the direct exchange bound to the queue.
-func (b *Broker) PublishRaw(ctx context.Context, queue string, body []byte) error {
+func (b *Broker) PublishRaw(ctx context.Context, queue, id string, body []byte, headers amqp.Table) error {
 	return b.PublishWithContext(ctx, ExchangeName(queue), queue, false, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent,
 		ContentType:  ContentTypeJson,
+		MessageId:    id,
 		Body:         body,
+		Headers:      headers,
 	})
 }
 

@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/errors/labelerrors"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 )
 
-const outboxAddQuery = `INSERT INTO outbox (queue, payload) VALUES ($1, $2)`
-const outboxFetchUnpublishedQuery = `SELECT id, queue, payload FROM outbox WHERE published_at IS NULL ORDER BY created_at LIMIT $1`
+const outboxAddQuery = `INSERT INTO outbox (queue, payload, headers) VALUES ($1, $2, $3)`
+const outboxFetchUnpublishedQuery = `SELECT id, queue, payload, headers FROM outbox WHERE published_at IS NULL ORDER BY created_at LIMIT $1`
 const outboxMarkPublishedQuery = `UPDATE outbox SET published_at = NOW() WHERE id = $1`
 
 // OutboxMessage is a stored event awaiting publication to the broker.
@@ -16,6 +19,7 @@ type OutboxMessage struct {
 	ID      string
 	Queue   string
 	Payload []byte
+	Headers []byte
 }
 
 type OutboxRepository struct {
@@ -28,11 +32,17 @@ func NewOutboxRepository(db *conn.DB) *OutboxRepository {
 
 // Add serializes payload and stores it in the outbox for later publication.
 func (o *OutboxRepository) Add(ctx context.Context, queue string, payload any) error {
+	carrier := propagation.MapCarrier{}
+	otel.GetTextMapPropagator().Inject(ctx, carrier)
+	headers, err := json.Marshal(carrier)
+	if err != nil {
+		return labelerrors.NewLabelError(labelRepository+".Outbox.Add.Headers", err)
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return labelerrors.NewLabelError(labelRepository+".Outbox.Add.Marshal", err)
 	}
-	if _, err = o.q(ctx).ExecContext(ctx, outboxAddQuery, queue, body); err != nil {
+	if _, err = o.q(ctx).ExecContext(ctx, outboxAddQuery, queue, body, headers); err != nil {
 		return labelerrors.NewLabelError(labelRepository+".Outbox.Add", err)
 	}
 	return nil
@@ -53,7 +63,7 @@ func (o *OutboxRepository) MarkPublished(ctx context.Context, id string) error {
 
 func scanOutbox(s scanner) (OutboxMessage, error) {
 	var m OutboxMessage
-	if err := s.Scan(&m.ID, &m.Queue, &m.Payload); err != nil {
+	if err := s.Scan(&m.ID, &m.Queue, &m.Payload, &m.Headers); err != nil {
 		return OutboxMessage{}, err
 	}
 	return m, nil

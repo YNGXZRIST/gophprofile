@@ -3,9 +3,12 @@ package avatars
 import (
 	"context"
 	"io"
+	"log/slog"
 
 	"gophprofile/internal/domain"
 )
+
+var testLog = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 type mockService struct {
 	uploadFn   func(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error)

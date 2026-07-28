@@ -4,22 +4,32 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"net/http"
-
 	"gophprofile/internal/domain"
 	"gophprofile/internal/server/handler/httpx"
+	"gophprofile/internal/shared/logger"
+	"log/slog"
+	"net/http"
+
+	"go.opentelemetry.io/otel/codes"
 )
 
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
+	ctx, span := h.tracer.Start(r.Context(), "Get")
+	defer span.End()
 	id := r.PathValue("id")
 	size := r.URL.Query().Get("size")
 
-	data, contentType, err := h.svc.Image(r.Context(), id, size)
-	if errors.Is(err, domain.ErrNotFound) {
+	data, contentType, err := h.svc.Image(ctx, id, size)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
 		httpx.WriteJSON(w, http.StatusNotFound, errorResponse{Error: httpx.AvatarNotFound})
 		return
-	}
-	if err != nil {
+	case err != nil:
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "get image failed")
+		h.log.ErrorContext(ctx, "get image failed",
+			slog.Any(AttrID, id),
+			slog.Any(logger.Error, err))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

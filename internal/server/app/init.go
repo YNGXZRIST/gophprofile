@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"gophprofile/internal/repository"
 	"gophprofile/internal/server/config"
@@ -13,6 +14,7 @@ import (
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/db/trmanager"
 	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/s3"
 	"gophprofile/migrations"
 	"log/slog"
@@ -21,11 +23,14 @@ import (
 )
 
 type appDeps struct {
-	cfg    *config.Flags
-	log    *slog.Logger
-	db     *conn.DB
-	s3     *s3.Client
-	broker *broker.Broker
+	cfg             *config.Flags
+	log             *slog.Logger
+	db              *conn.DB
+	s3              *s3.Client
+	broker          *broker.Broker
+	shutdownTracer  func(context.Context) error
+	shutdownLogger  func(context.Context) error
+	shutdownMetrics func(context.Context) error
 }
 
 func (d *appDeps) checkAndSetLogger() {
@@ -67,8 +72,7 @@ func (d *appDeps) migrate() error {
 }
 
 func initLogger() *slog.Logger {
-	handler := slog.NewTextHandler(os.Stdout, nil)
-	logger := slog.New(handler)
+	logger := slog.New(&logger.TraceHandler{Handler: slog.NewJSONHandler(os.Stdout, nil)})
 	return logger
 }
 func initDB(dsn string) (*conn.DB, error) {
@@ -93,8 +97,8 @@ func initBroker(url string) (*broker.Broker, error) {
 func (d *appDeps) initServer() (*http.Server, error) {
 	avatarService := d.initAvatarService()
 	router, err := route.New(
-		route.WithAPIV1(v1.NewHandler(avatarService)),
-		route.WithWeb(web.NewHandler(avatarService)),
+		route.WithAPIV1(v1.NewHandler(avatarService, d.log)),
+		route.WithWeb(web.NewHandler(avatarService, d.log)),
 		route.WithOps(ops.NewHandler(d.initHealthService(), d.log)),
 	)
 	if err != nil {

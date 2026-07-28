@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"gophprofile/internal/server/config"
 	"gophprofile/internal/shared/db/conn"
@@ -36,6 +37,33 @@ func WithConfig() Option {
 			return errors.New("config is nil")
 		}
 		d.cfg = cfg
+		return nil
+	}
+}
+func WithTracerShutdown(fn func(context.Context) error) Option {
+	return func(d *appDeps) error {
+		if fn == nil {
+			return errors.New("tracer shutdown is nil")
+		}
+		d.shutdownTracer = fn
+		return nil
+	}
+}
+func WithLoggerShutdown(fn func(context.Context) error) Option {
+	return func(d *appDeps) error {
+		if fn == nil {
+			return errors.New("logger shutdown is nil")
+		}
+		d.shutdownLogger = fn
+		return nil
+	}
+}
+func WithMetricsShutdown(fn func(context.Context) error) Option {
+	return func(d *appDeps) error {
+		if fn == nil {
+			return errors.New("metrics shutdown is nil")
+		}
+		d.shutdownMetrics = fn
 		return nil
 	}
 }

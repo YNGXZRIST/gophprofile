@@ -6,11 +6,25 @@ import (
 	"encoding/hex"
 	"fmt"
 	"gophprofile/internal/domain"
+	m "gophprofile/internal/server/metrics"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/s3"
 	"io"
 	"log/slog"
+	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
+)
+
+const (
+	success = "success"
+	failure = "failure"
 )
 
 type AvatarService struct {
@@ -44,11 +58,13 @@ var allowedMimeTypes = map[string]bool{
 	"image/png":  true,
 	"image/webp": true,
 }
+var tracer = otel.Tracer("gophprofile/internal/server/service")
 
 // Upload stores the original file in S3 and persists a new avatar record for the user.
-func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
+func (s *AvatarService) Upload(ctxP context.Context, userID, fileName, mimeType string, size int64, body io.ReadSeeker) (*domain.Avatar, error) {
+	ctx, span := tracer.Start(ctxP, "AvatarService.Upload")
+	defer span.End()
 	err := validateAvatar(mimeType, size)
-
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +72,7 @@ func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType s
 	objectKey, err := newObjectKey(userID, fileName)
 
 	if err != nil {
-		return nil, labelerrors.NewLabelError("Avatar.Upload.Key", err)
+		return nil, labelerrors.NewLabelError("AvatarService.Upload.Key", err)
 	}
 
 	avatar := &domain.Avatar{
@@ -68,16 +84,30 @@ func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType s
 		UploadStatus:     domain.StatusUploading,
 		ProcessingStatus: domain.StatusPending,
 	}
+	timer := time.Now()
 
 	if err = s.s3.Upload(ctx, s3.AvatarsBucket, objectKey, body); err != nil {
-		return nil, labelerrors.NewLabelError("Avatar.Upload", err)
+		m.UploadDuration.Record(ctx, time.Since(timer).Seconds(),
+			metric.WithAttributes(
+				attribute.String("status", failure),
+			))
+		span.RecordError(labelerrors.NewLabelError("AvatarService.Upload.S3", err))
+		span.SetStatus(codes.Error, "s3 upload failed")
+		return nil, labelerrors.NewLabelError("AvatarService.Upload", err)
 	}
+	m.UploadDuration.Record(ctx, time.Since(timer).Seconds(),
+		metric.WithAttributes(
+			attribute.String("status", success),
+		))
+	m.TotalAvatarsUpload.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("status", success),
+	))
 	avatar.UploadStatus = domain.StatusReady
 
 	err = s.txManager.WithinTx(ctx, nil, func(ctx context.Context) error {
 
-		if err = s.repository.Add(ctx, avatar); err != nil {
-			return err
+		if errTx := s.repository.Add(ctx, avatar); errTx != nil {
+			return errTx
 		}
 
 		return s.outbox.Add(ctx, broker.AvatarsThumbnailsQueueName, &broker.AvatarUploadEvent{
@@ -88,11 +118,15 @@ func (s *AvatarService) Upload(ctx context.Context, userID, fileName, mimeType s
 	})
 
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "tx failed")
 		errD := s.s3.Delete(ctx, s3.AvatarsBucket, objectKey)
 		if errD != nil {
-			s.log.Error("failed deleting avatar", slog.String("key", objectKey), slog.Any("error", errD))
+			span.RecordError(errD)
+			span.AddEvent("orphaned s3 object", trace.WithAttributes(attribute.String("s3.key", objectKey)))
+			s.log.ErrorContext(ctx, "failed deleting avatar", slog.String("s3.key", objectKey), slog.Any(logger.Error, errD))
 		}
-		return nil, labelerrors.NewLabelError("Avatar.Upload.Tx", err)
+		return nil, labelerrors.NewLabelError("AvatarService.Upload.Tx", err)
 	}
 	return avatar, nil
 }
@@ -136,15 +170,19 @@ func (s *AvatarService) Image(ctx context.Context, id, size string) ([]byte, str
 
 	data, err := s.s3.Download(ctx, s3.AvatarsBucket, key)
 	if err != nil {
-		return nil, "", labelerrors.NewLabelError("Avatar.Image", err)
+		return nil, "", labelerrors.NewLabelError("AvatarService.Image", err)
 	}
 	return data, contentType, nil
 }
 
 // Delete removes a single avatar by its id.
-func (s *AvatarService) Delete(ctx context.Context, id string) error {
+func (s *AvatarService) Delete(ctxD context.Context, id string) error {
+	ctx, span := tracer.Start(ctxD, "AvatarService.Delete")
+	defer span.End()
 	avatar, err := s.repository.Get(ctx, id)
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to get avatar")
 		return err
 	}
 
@@ -166,7 +204,9 @@ func (s *AvatarService) Delete(ctx context.Context, id string) error {
 		})
 	})
 	if err != nil {
-		return labelerrors.NewLabelError("Avatar.Delete.Tx", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "tx failed")
+		return labelerrors.NewLabelError("AvatarService.Delete.Tx", err)
 	}
 	return nil
 }

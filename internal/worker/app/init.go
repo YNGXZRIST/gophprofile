@@ -1,11 +1,13 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"gophprofile/internal/repository"
 	"gophprofile/internal/shared/broker"
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/errors/labelerrors"
+	"gophprofile/internal/shared/logger"
 	"gophprofile/internal/shared/s3"
 	"gophprofile/internal/worker/config"
 	"gophprofile/internal/worker/consumer"
@@ -18,13 +20,16 @@ import (
 const publishInterval = 5 * time.Second
 
 type appDeps struct {
-	cfg    *config.Flags
-	log    *slog.Logger
-	db     *conn.DB
-	s3     *s3.Client
-	broker *broker.Broker
-	outbox *repository.OutboxRepository
-	avatar *repository.AvatarRepository
+	cfg             *config.Flags
+	log             *slog.Logger
+	db              *conn.DB
+	s3              *s3.Client
+	broker          *broker.Broker
+	outbox          *repository.OutboxRepository
+	avatar          *repository.AvatarRepository
+	shutdownTracer  func(context.Context) error
+	shutdownLogger  func(context.Context) error
+	shutdownMetrics func(context.Context) error
 }
 type workerRepos struct {
 	outbox *repository.OutboxRepository
@@ -67,8 +72,8 @@ func (d *appDeps) checkAndSetBroker() error {
 }
 
 func initLogger() *slog.Logger {
-	handler := slog.NewTextHandler(os.Stdout, nil)
-	return slog.New(handler)
+	return slog.New(&logger.TraceHandler{Handler: slog.NewJSONHandler(os.Stdout, nil)})
+
 }
 func initDB(dsn string) (*conn.DB, error) {
 	dbConfig := conn.NewCfg(dsn)

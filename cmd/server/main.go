@@ -4,6 +4,10 @@ import (
 	"context"
 	"fmt"
 	"gophprofile/internal/server/app"
+	"gophprofile/internal/shared/env"
+	"gophprofile/internal/shared/logger"
+	"gophprofile/internal/shared/metrics"
+	"gophprofile/internal/shared/tracer"
 	"log"
 	"os/signal"
 	"syscall"
@@ -20,7 +24,7 @@ func main() {
 		syscall.SIGQUIT,
 	)
 	defer stop()
-	a, err := buildApp()
+	a, err := buildApp(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -47,8 +51,27 @@ func main() {
 
 }
 
-func buildApp() (*app.App, error) {
-	a, err := app.Bootstrap(app.WithConfig())
+func buildApp(ctx context.Context) (*app.App, error) {
+	serviceName := env.Get(env.OtelServiceName, env.ServiceNameServer)
+	shutdownTracer, err := tracer.InitTracerProvider(ctx, serviceName)
+	if err != nil {
+		return nil, fmt.Errorf("init tracer: %w", err)
+	}
+	lgr, shutdownLogger, errL := logger.InitLoggerProvider(ctx, serviceName)
+	if errL != nil {
+		return nil, fmt.Errorf("init logger: %w", errL)
+	}
+	shutdownMetrics, errM := metrics.InitMetricsProvider(ctx, serviceName)
+	if errM != nil {
+		return nil, fmt.Errorf("init metrics: %w", errM)
+	}
+	a, err := app.Bootstrap(
+		app.WithConfig(),
+		app.WithLogger(lgr),
+		app.WithLoggerShutdown(shutdownLogger),
+		app.WithTracerShutdown(shutdownTracer),
+		app.WithMetricsShutdown(shutdownMetrics),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)
 	}

@@ -17,8 +17,8 @@ func testLogger() *slog.Logger {
 
 func TestNewWithAllOptions(t *testing.T) {
 	handler, err := New(
-		WithAPIV1(v1.NewHandler(nil)),
-		WithWeb(web.NewHandler(nil)),
+		WithAPIV1(v1.NewHandler(nil, testLogger())),
+		WithWeb(web.NewHandler(nil, testLogger())),
 		WithOps(ops.NewHandler(nil, testLogger())),
 	)
 	if err != nil {
@@ -62,7 +62,7 @@ func TestWithAPIV1(t *testing.T) {
 		t.Error("WithAPIV1(nil) error = nil, want error")
 	}
 
-	h := v1.NewHandler(nil)
+	h := v1.NewHandler(nil, testLogger())
 	if err := WithAPIV1(h)(o); err != nil {
 		t.Fatalf("WithAPIV1(h) error = %v, want nil", err)
 	}
@@ -77,7 +77,7 @@ func TestWithWeb(t *testing.T) {
 		t.Error("WithWeb(nil) error = nil, want error")
 	}
 
-	h := web.NewHandler(nil)
+	h := web.NewHandler(nil, testLogger())
 	if err := WithWeb(h)(o); err != nil {
 		t.Fatalf("WithWeb(h) error = %v, want nil", err)
 	}

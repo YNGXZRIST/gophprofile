@@ -8,43 +8,6 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-func TestDB_Exec(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		D, m := newMockConnDB(t)
-		query := "DELETE FROM users WHERE id=$1"
-		m.ExpectExec(query).
-			WithArgs(int64(1)).
-			WillReturnResult(sqlmock.NewResult(0, 1))
-
-		res, err := D.Exec(query, int64(1))
-		if err != nil {
-			t.Fatalf("Exec() error = %v, want nil", err)
-		}
-		if res == nil {
-			t.Fatalf("Exec() res = nil, want non-nil")
-		}
-		if err := m.ExpectationsWereMet(); err != nil {
-			t.Fatalf("sqlmock expectations not met: %v", err)
-		}
-	})
-
-	t.Run("non_retriable_error_wrapped", func(t *testing.T) {
-		D, m := newMockConnDB(t)
-		query := "INSERT INTO users(login) VALUES ($1)"
-		m.ExpectExec(query).
-			WithArgs("test").
-			WillReturnError(errors.New("boom"))
-
-		_, err := D.Exec(query, "test")
-		if err == nil {
-			t.Fatalf("Exec() error = nil, want non-nil")
-		}
-		if err := m.ExpectationsWereMet(); err != nil {
-			t.Fatalf("sqlmock expectations not met: %v", err)
-		}
-	})
-}
-
 func TestDB_ExecContext(t *testing.T) {
 	ctx := t.Context()
 	t.Run("success", func(t *testing.T) {
@@ -83,37 +46,6 @@ func TestDB_ExecContext(t *testing.T) {
 	})
 }
 
-func TestDB_Query(t *testing.T) {
-	D, m := newMockConnDB(t)
-	query := "SELECT id FROM users WHERE id=$1"
-	m.ExpectQuery(query).
-		WithArgs(int64(1)).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(1)))
-
-	rows, err := D.Query(query, int64(1))
-	if err != nil {
-		t.Fatalf("Query() error = %v, want nil", err)
-	}
-	defer rows.Close()
-
-	if !rows.Next() {
-		t.Fatalf("Query() no rows, want 1 row")
-	}
-	var id int64
-	if err := rows.Scan(&id); err != nil {
-		t.Fatalf("rows.Scan() error = %v", err)
-	}
-	if id != 1 {
-		t.Fatalf("Query() id = %d, want 1", id)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("rows.Err() error = %v", err)
-	}
-	if err := m.ExpectationsWereMet(); err != nil {
-		t.Fatalf("sqlmock expectations not met: %v", err)
-	}
-}
-
 func TestDB_QueryContext(t *testing.T) {
 	ctx := t.Context()
 	t.Run("success", func(t *testing.T) {
@@ -149,7 +81,8 @@ func TestDB_QueryContext(t *testing.T) {
 }
 
 func TestNewConn(t *testing.T) {
-	cfg := NewCfg("test")
+	const dsn = "postgres://user:pass@localhost:5432/db?sslmode=disable"
+	cfg := NewCfg(dsn)
 	conn, err := NewConn(cfg)
 	if err != nil {
 		t.Fatalf("NewConn() error = %v, want nil", err)
@@ -157,8 +90,8 @@ func TestNewConn(t *testing.T) {
 	if conn == nil {
 		t.Fatalf("NewConn() conn = nil, want non-nil")
 	}
-	if conn.DSN != "test" {
-		t.Fatalf("NewConn() DSN = %q, want %q", conn.DSN, "test")
+	if conn.DSN != dsn {
+		t.Fatalf("NewConn() DSN = %q, want %q", conn.DSN, dsn)
 	}
 	if err := conn.Close(); err != nil {
 		t.Fatalf("conn.Close() error = %v, want nil", err)

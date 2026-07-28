@@ -26,7 +26,7 @@ func TestMetadata_PublicNoHeader(t *testing.T) {
 		metadataFn: func(ctx context.Context, id string) (*domain.Avatar, error) {
 			return &domain.Avatar{ID: id, UserID: "owner"}, nil
 		},
-	})
+	}, testLog)
 	req := newMetadataRequest("avatar-1", "")
 	rec := httptest.NewRecorder()
 
@@ -42,7 +42,7 @@ func TestMetadata_NotFound(t *testing.T) {
 		metadataFn: func(ctx context.Context, id string) (*domain.Avatar, error) {
 			return nil, domain.ErrNotFound
 		},
-	})
+	}, testLog)
 	req := newMetadataRequest("missing", "user-1")
 	rec := httptest.NewRecorder()
 
@@ -65,7 +65,7 @@ func TestMetadata_InternalError(t *testing.T) {
 		metadataFn: func(ctx context.Context, id string) (*domain.Avatar, error) {
 			return nil, errors.New("db down")
 		},
-	})
+	}, testLog)
 	req := newMetadataRequest("avatar-1", "user-1")
 	rec := httptest.NewRecorder()
 
@@ -81,7 +81,7 @@ func TestMetadata_PublicOtherUser(t *testing.T) {
 		metadataFn: func(ctx context.Context, id string) (*domain.Avatar, error) {
 			return &domain.Avatar{ID: id, UserID: "owner"}, nil
 		},
-	})
+	}, testLog)
 	req := newMetadataRequest("avatar-1", "attacker")
 	rec := httptest.NewRecorder()
 
@@ -118,7 +118,7 @@ func TestMetadata_Success(t *testing.T) {
 				UpdatedAt:     updated,
 			}, nil
 		},
-	})
+	}, testLog)
 	req := newMetadataRequest("avatar-1", "user-1")
 	rec := httptest.NewRecorder()
 
@@ -159,7 +159,7 @@ func TestMetadata_NilDimensions(t *testing.T) {
 		metadataFn: func(ctx context.Context, id string) (*domain.Avatar, error) {
 			return &domain.Avatar{ID: id, UserID: "user-1"}, nil
 		},
-	})
+	}, testLog)
 	req := newMetadataRequest("avatar-1", "user-1")
 	rec := httptest.NewRecorder()
 

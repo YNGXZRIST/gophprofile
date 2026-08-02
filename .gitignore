@@ -32,3 +32,8 @@
 # Coverage artifacts (бейдж .badges/coverage.svg коммитится, профили — нет)
 cover.out
 coverage.out
+
+# Helm values с секретами (в git не попадают, передаются через -f при деплое)
+secrets*.yaml
+values-*.local.yaml
+*.secrets.yaml

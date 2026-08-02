@@ -1,0 +1,256 @@
+nameOverride: ""
+fullnameOverride: ""
+
+namespace:
+  create: false
+  podSecurityStandards:
+    enforce: baseline
+    audit: restricted
+    warn: restricted
+    version: latest
+
+image:
+  repository: avatar-service
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  privileged: false
+  capabilities:
+    drop:
+      - ALL
+
+rbac:
+  create: false
+  rules: []
+
+server:
+  replicaCount: 3
+  containerPort: 8080
+  addr: ":8080"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 30
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 5
+
+worker:
+  replicaCount: 1
+  command:
+    - /app/worker
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+otel:
+  enabled: true
+  endpoint: ""
+  insecure: true
+  environment: production
+  serviceName:
+    server: gophprofile-server
+    worker: gophprofile-worker
+
+service:
+  type: ClusterIP
+  port: 80
+  portName: http
+
+config:
+  maxFileSize: "10485760"
+  allowedMimeTypes: "image/jpeg,image/png,image/webp"
+  s3Bucket: avatars
+  s3Endpoint: ""
+  s3Region: us-east-1
+  s3UseSSL: "false"
+
+secrets:
+  create: true
+  name: ""
+  databaseUrl: ""
+  s3AccessKey: ""
+  s3SecretKey: ""
+  rabbitmqUrl: ""
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+  hosts:
+    - host: avatars.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs:
+    - name: gateway
+      sectionName: http
+  hostnames:
+    - chart-example.local
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /headers
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+  egressTo:
+    - namespaceSelector:
+        matchLabels:
+          name: database
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+
+prometheus:
+  server:
+    configMapOverrideName: prometheus-config
+
+opentelemetry-collector:
+  mode: deployment
+  image:
+    repository: otel/opentelemetry-collector-contrib
+  configMap:
+    create: false
+    existingName: '{{ .Release.Name }}-otel-config'
+  ports:
+    prometheus:
+      enabled: true
+      containerPort: 8889
+      servicePort: 8889
+      protocol: TCP
+    jaeger-compact:
+      enabled: false
+    jaeger-thrift:
+      enabled: false
+    jaeger-grpc:
+      enabled: false
+    zipkin:
+      enabled: false
+
+loki:
+  deploymentMode: SingleBinary
+  loki:
+    auth_enabled: false
+    commonConfig:
+      replication_factor: 1
+    storage:
+      type: filesystem
+    schemaConfig:
+      configs:
+        - from: "2020-10-24"
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+    structuredConfig:
+      limits_config:
+        metric_aggregation_enabled: true
+        enable_multi_variant_queries: true
+      pattern_ingester:
+        enabled: false
+      frontend:
+        encoding: protobuf
+      query_range:
+        results_cache:
+          cache:
+            embedded_cache:
+              enabled: true
+              max_size_mb: 100
+  singleBinary:
+    replicas: 1
+  read:
+    replicas: 0
+  write:
+    replicas: 0
+  backend:
+    replicas: 0
+  chunksCache:
+    enabled: false
+  resultsCache:
+    enabled: false
+
+grafana:
+  datasources:
+    secretName: '{{ .Release.Name }}-grafana-datasources'
+  dashboardsProvider:
+    enabled: true
+    configMapName: ""
+  dashboardsConfigMaps:
+    - configMapName: '{{ .Release.Name }}-grafana-dashboards'
+      fileName: logs.json
+    - configMapName: '{{ .Release.Name }}-grafana-dashboards'
+      fileName: metrics.json
+    - configMapName: '{{ .Release.Name }}-grafana-dashboards'
+      fileName: minio.json
+
+volumes:
+  - name: tmp
+    emptyDir: {}
+
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

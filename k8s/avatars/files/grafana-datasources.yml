@@ -1,0 +1,28 @@
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy
+    url: 'http://{{ .Release.Name }}-loki-gateway'
+    uid: loki
+    isDefault: true
+    editable: true
+    jsonData:
+      maxLines: 1000
+
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: 'http://{{ .Release.Name }}-prometheus-server'
+    uid: prometheus
+    editable: true
+    jsonData:
+      httpMethod: POST
+
+  - name: Jaeger
+    type: jaeger
+    access: proxy
+    url: 'http://{{ .Release.Name }}-jaeger-query:16686'
+    uid: jaeger
+    editable: true

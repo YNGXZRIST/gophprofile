@@ -11,6 +11,9 @@ import (
 // PGErrorClassification defines retry strategy for postgres errors.
 type PGErrorClassification int
 
+// Possible values of PGErrorClassification. NonRetriable is the zero value, so
+// any error that cannot be classified is conservatively treated as permanent
+// and the operation is not repeated.
 const (
 	// NonRetriable - операцию не следует повторять
 	NonRetriable PGErrorClassification = iota

@@ -1,3 +1,6 @@
+// Package route builds the HTTP routing tree of the server: it mounts the
+// operational, JSON API and web handlers on their prefixes and wraps the whole
+// mux in OpenTelemetry instrumentation.
 package route
 
 import (
@@ -8,6 +11,17 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
+// New assembles the root HTTP handler from the supplied handlers.
+//
+// Every handler is optional: the ops handler adds the GET /health probe, the
+// API handler is mounted under /api/v1 and the web handler under /web, each
+// with its prefix stripped before dispatching. Omitted handlers simply leave
+// their routes unregistered, so requests to them end up as 404.
+//
+// The result is wrapped in OpenTelemetry instrumentation that records read and
+// write events; the health probe is excluded from tracing to keep the polling
+// traffic out of the traces. An option that rejects its argument makes New
+// return a wrapped error and no handler.
 func New(opts ...Option) (http.Handler, error) {
 	o, err := deps.Build(opts...)
 	if err != nil {

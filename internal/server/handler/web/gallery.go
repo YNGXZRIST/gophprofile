@@ -28,6 +28,9 @@ type galleryData struct {
 	Avatars []domain.Avatar
 }
 
+// Gallery handles GET /web/gallery/{userID}. It renders an HTML page listing
+// every avatar of the user together with its processing status.
+// Responds 200 with the page and 500 when the avatars cannot be loaded.
 func (h *Handler) Gallery(w http.ResponseWriter, r *http.Request) {
 	userID := r.PathValue("userID")
 	avatars, err := h.svc.ListUserAvatars(r.Context(), userID)

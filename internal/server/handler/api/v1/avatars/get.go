@@ -13,6 +13,12 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// Get handles GET /api/v1/avatars/{id}. It writes the avatar image bytes and
+// accepts an optional size query parameter (for example 100x100 or 300x300) to
+// request a thumbnail instead of the original. The response carries an ETag and
+// a Cache-Control header.
+// Responds 200 with the image, 304 when If-None-Match matches the current ETag,
+// 404 when the avatar does not exist and 500 on any other failure.
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "Get")
 	defer span.End()

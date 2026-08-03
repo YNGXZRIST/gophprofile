@@ -1,3 +1,6 @@
+// Package config collects the runtime settings of the avatar server from the
+// process environment and exposes them as a single value, applying local
+// development defaults whenever a variable is unset.
 package config
 
 import (
@@ -5,6 +8,9 @@ import (
 	"gophprofile/internal/shared/s3"
 )
 
+// Flags holds the runtime settings of the server: the address the HTTP server
+// listens on, the PostgreSQL connection string, the RabbitMQ URL and the S3
+// storage credentials.
 type Flags struct {
 	ServerAddr  string
 	DatabaseDSN string
@@ -12,6 +18,10 @@ type Flags struct {
 	S3          s3.Config
 }
 
+// Load reads the configuration from the environment and never fails: any
+// variable that is unset or empty falls back to a value suited to a local
+// development stack (port 8080, PostgreSQL, RabbitMQ and MinIO on localhost).
+// It always returns a non-nil value and performs no validation of the settings.
 func Load() *Flags {
 	return &Flags{
 		ServerAddr:  env.Get(env.ServerAddr, ":8080"),

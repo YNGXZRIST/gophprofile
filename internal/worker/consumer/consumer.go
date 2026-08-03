@@ -1,3 +1,9 @@
+// Package consumer processes avatar events delivered over RabbitMQ: it
+// generates the 100x100 and 300x300 thumbnails and removes avatar objects from
+// S3. Handlers are idempotent, so a redelivered message is safe to process
+// again; a message whose handler fails is rejected without requeue and ends up
+// in the dead letter queue. Trace context is propagated through the message
+// headers.
 package consumer
 
 import (
@@ -17,12 +23,18 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// Consumer subscribes to the avatar queues and applies the matching handler to
+// every delivery, acknowledging it on success and rejecting it into the dead
+// letter queue on failure. Build one with NewConsumer and drive it with Run.
 type Consumer struct {
 	avatar avatarRepo
 	broker messageBroker
 	s3     storage
 	log    *slog.Logger
 }
+
+// Props carries the collaborators a Consumer needs: the avatar repository, the
+// message broker, the object storage client and the logger.
 type Props struct {
 	Avatar avatarRepo
 	Broker messageBroker
@@ -30,6 +42,8 @@ type Props struct {
 	Log    *slog.Logger
 }
 
+// NewConsumer returns a Consumer wired with the collaborators from props. It
+// opens no connections by itself; subscriptions are created by Run.
 func NewConsumer(props Props) *Consumer {
 	return &Consumer{
 		avatar: props.Avatar,
@@ -44,6 +58,11 @@ const messageQueue = "messaging.destination.name"
 
 var tracer = otel.Tracer("gophprofile/internal/worker/consumer")
 
+// Run consumes the thumbnail and deletion queues in parallel and blocks until
+// both subscriptions stop. A subscription stops when ctx is cancelled or when
+// the broker closes its delivery channel; a queue that cannot be consumed at
+// all is logged and given up on. Handler errors are logged, not returned, so
+// the worker keeps processing the remaining messages.
 func (c *Consumer) Run(ctx context.Context) {
 	wg := sync.WaitGroup{}
 	wg.Add(2)

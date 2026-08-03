@@ -13,10 +13,17 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// AttrID is the attribute key carrying the avatar identifier in tracing spans
+// and structured log records.
 const (
 	AttrID = "id"
 )
 
+// Delete handles DELETE /api/v1/avatars/{id}. It removes the avatar only when
+// the caller identified by the X-User-ID header owns it.
+// Responds 204 on success, 400 when the X-User-ID header is missing,
+// 403 when the avatar belongs to another user, 404 when it does not exist and
+// 500 on any other failure.
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "Delete")
 	defer span.End()

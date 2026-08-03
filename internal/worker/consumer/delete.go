@@ -13,6 +13,9 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// Attribute keys used for the trace spans and log records emitted while
+// handling avatar events: the avatar identifier, the number of S3 keys the
+// event refers to and the raw event payload recorded when it cannot be parsed.
 const (
 	AttrAvatarID   = "avatar.id"
 	AttrS3KeyCount = "s3.keys.count"

@@ -1,3 +1,6 @@
+// Package avatars implements the /avatars endpoints of the version 1 API:
+// uploading an avatar, serving its image, deleting it and reading its metadata.
+// The routes are registered relative to the /api/v1 mount point.
 package avatars
 
 import (
@@ -19,12 +22,15 @@ type Service interface {
 	Metadata(ctx context.Context, id string) (*domain.Avatar, error)
 }
 
+// Handler serves the avatar endpoints of the version 1 API.
 type Handler struct {
 	svc    Service
 	log    *slog.Logger
 	tracer trace.Tracer
 }
 
+// NewHandler returns a Handler that serves avatar requests through svc and
+// reports errors to lgr.
 func NewHandler(svc Service, lgr *slog.Logger) *Handler {
 	return &Handler{
 		svc:    svc,

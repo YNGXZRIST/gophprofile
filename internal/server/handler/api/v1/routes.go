@@ -5,6 +5,11 @@ import (
 	"net/http"
 )
 
+// Routes builds the version 1 API router and wraps it with the X-User-ID
+// middleware. It serves POST /avatars, GET /avatars/{id},
+// DELETE /avatars/{id}, GET /avatars/{id}/metadata,
+// GET /users/{userID}/avatar, DELETE /users/{userID}/avatar and
+// GET /users/{userID}/avatars, all relative to the /api/v1 mount point.
 func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 

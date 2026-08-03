@@ -22,10 +22,16 @@ type OutboxMessage struct {
 	Headers []byte
 }
 
+// OutboxRepository stores and drains the transactional outbox table. Writes
+// made through it join the caller's transaction, which is what lets an event
+// be committed atomically with the business data it describes; a separate
+// relay then fetches and marks the rows.
 type OutboxRepository struct {
 	base
 }
 
+// NewOutboxRepository returns an OutboxRepository that issues its queries on
+// db, or on the transaction found in the context when there is one.
 func NewOutboxRepository(db *conn.DB) *OutboxRepository {
 	return &OutboxRepository{base: base{db: db}}
 }

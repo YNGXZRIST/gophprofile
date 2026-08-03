@@ -1,3 +1,8 @@
+// Package publisher implements the transactional outbox relay: it periodically
+// reads unpublished events from the outbox table, publishes them to RabbitMQ
+// together with the propagated trace context and marks them as published. An
+// event that fails to publish stays unpublished and is retried on a later tick,
+// so delivery is at-least-once.
 package publisher
 
 import (
@@ -21,6 +26,9 @@ import (
 
 const limit = 100
 const labelPublisher = "Publisher"
+
+// Values of the "status" attribute reported on the processed tasks metric for
+// an event that was published or that failed on the way.
 const (
 	StatusSuccess = "success"
 	StatusFailed  = "failed"
@@ -35,11 +43,16 @@ type messageBroker interface {
 	PublishRaw(ctx context.Context, queue, id string, body []byte, headers amqp.Table) error
 }
 
+// Publisher relays outbox events to the message broker on a fixed interval.
+// Build one with NewPublisher and drive it with Run.
 type Publisher struct {
 	interval time.Duration
 	outbox   outboxRepo
 	broker   messageBroker
 }
+
+// Props carries what a Publisher needs: the polling interval between outbox
+// scans, the outbox repository and the message broker to publish to.
 type Props struct {
 	Interval time.Duration
 	Outbox   outboxRepo
@@ -48,6 +61,8 @@ type Props struct {
 
 var tracer = otel.Tracer("gophprofile/internal/server/worker/publisher")
 
+// NewPublisher returns a Publisher configured from props. Nothing is polled or
+// published until Run is called.
 func NewPublisher(props Props) *Publisher {
 	return &Publisher{
 		interval: props.Interval,
@@ -55,6 +70,10 @@ func NewPublisher(props Props) *Publisher {
 		broker:   props.Broker,
 	}
 }
+
+// Run polls the outbox on every tick of the configured interval and publishes
+// the events it finds. It blocks until ctx is cancelled and returns no error:
+// failures of a single batch or event are logged and retried on the next tick.
 func (p *Publisher) Run(ctx context.Context) {
 	ticker := time.NewTicker(p.interval)
 	defer ticker.Stop()

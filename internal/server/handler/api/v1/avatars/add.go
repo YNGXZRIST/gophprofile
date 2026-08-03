@@ -27,12 +27,20 @@ type errorResponse struct {
 	MaxSize int64  `json:"max_size,omitempty"`
 }
 
+// Attribute keys used for tracing spans and structured log records emitted by
+// the avatar handlers.
 const (
 	AttrFileMimeType = "file.mime_type"
 	AttrFileSize     = "file.size"
 	AttrUserID       = "user.id"
 )
 
+// Add handles POST /api/v1/avatars. It reads the image from a multipart form
+// field named file (or image), uploads it through the avatar service and
+// returns the created avatar with its processing status.
+// Responds 201 on success, 400 when the X-User-ID header is missing, the form
+// cannot be parsed, no file is supplied or the format is unsupported,
+// 413 when the file exceeds domain.MaxAvatarSize and 500 on any other failure.
 func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "Add")
 	defer span.End()

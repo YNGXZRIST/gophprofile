@@ -1,3 +1,6 @@
+// Package env provides helpers for reading configuration from environment
+// variables, together with the canonical names of every variable the services
+// read and the defaults used when a variable is not set.
 package env
 
 import (
@@ -5,12 +8,16 @@ import (
 	"strconv"
 )
 
+// Default OpenTelemetry service names, used when OTEL_SERVICE_NAME is not set.
 const (
 	ServiceNameWorker = "goph-profile-worker"
 	ServiceNameServer = "goph-profile-server"
 )
+
+// Version is the application version reported as an OpenTelemetry resource attribute.
 const Version = "1.0.0"
 
+// Names of the environment variables read by the server and the worker.
 const (
 	OtelServiceName = "OTEL_SERVICE_NAME"
 	DatabaseDSN     = "DATABASE_DSN"

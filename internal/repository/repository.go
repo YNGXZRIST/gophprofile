@@ -1,3 +1,10 @@
+// Package repository implements the PostgreSQL-backed persistence layer:
+// avatar metadata and the transactional outbox. Every query runs through the
+// querier resolved from the context, so a repository call automatically joins
+// an ambient transaction when one is open and runs standalone otherwise.
+// Failures are wrapped in labelled errors, except for the domain sentinels
+// such as domain.ErrNotFound, which are returned as is so callers can match
+// them with errors.Is.
 package repository
 
 import (
@@ -11,6 +18,9 @@ const labelRepository = "Repository"
 
 type base struct{ db *conn.DB }
 
+// Repositories aggregates the concrete repositories built over a single
+// database connection so that they can be wired into the service layer as one
+// dependency.
 type Repositories struct {
 	Avatar *AvatarRepository
 }

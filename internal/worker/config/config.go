@@ -1,3 +1,5 @@
+// Package config reads the worker runtime settings — database, RabbitMQ and
+// S3 connection parameters — from environment variables.
 package config
 
 import (
@@ -5,12 +7,17 @@ import (
 	"gophprofile/internal/shared/s3"
 )
 
+// Flags holds the worker configuration: the PostgreSQL DSN, the RabbitMQ
+// connection URL and the S3 object storage settings.
 type Flags struct {
 	DatabaseDSN string
 	RabbitMQURL string
 	S3          s3.Config
 }
 
+// Load reads the configuration from the environment, substituting local
+// development defaults for every variable that is unset or empty. It never
+// fails and always returns a usable Flags value.
 func Load() *Flags {
 	return &Flags{
 		DatabaseDSN: env.Get("DATABASE_DSN", "postgres://avatars:avatars@localhost:5432/avatars?sslmode=disable"),

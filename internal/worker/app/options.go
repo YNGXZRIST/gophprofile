@@ -9,8 +9,12 @@ import (
 	"log/slog"
 )
 
+// Option is a functional option for Bootstrap. Options are applied in order
+// and the first one that reports an error aborts bootstrapping.
 type Option = deps.Option[appDeps]
 
+// WithDB injects an already opened database pool, so Bootstrap skips creating
+// its own from the configured DSN. Useful in tests. It fails if db is nil.
 func WithDB(db *conn.DB) Option {
 	return func(d *appDeps) error {
 		if db == nil {
@@ -21,6 +25,8 @@ func WithDB(db *conn.DB) Option {
 	}
 }
 
+// WithLogger sets the logger used by the worker and its consumer instead of
+// the default JSON logger created by Bootstrap. It fails if log is nil.
 func WithLogger(log *slog.Logger) Option {
 	return func(d *appDeps) error {
 		if log == nil {
@@ -31,6 +37,9 @@ func WithLogger(log *slog.Logger) Option {
 	}
 }
 
+// WithConfig loads the worker configuration from the environment and stores it
+// on the dependencies. It is mandatory: Bootstrap refuses to run without it,
+// because the database, broker and S3 settings come from there.
 func WithConfig() Option {
 	return func(d *appDeps) error {
 		cfg := config.Load()
@@ -41,6 +50,9 @@ func WithConfig() Option {
 		return nil
 	}
 }
+
+// WithTracerShutdown registers the callback that flushes and stops the
+// OpenTelemetry tracer provider; App.Shutdown invokes it. It fails if fn is nil.
 func WithTracerShutdown(fn func(context.Context) error) Option {
 	return func(d *appDeps) error {
 		if fn == nil {
@@ -50,6 +62,9 @@ func WithTracerShutdown(fn func(context.Context) error) Option {
 		return nil
 	}
 }
+
+// WithLoggerShutdown registers the callback that flushes and stops the
+// OpenTelemetry logger provider; App.Shutdown invokes it. It fails if fn is nil.
 func WithLoggerShutdown(fn func(context.Context) error) Option {
 	return func(d *appDeps) error {
 		if fn == nil {
@@ -59,6 +74,9 @@ func WithLoggerShutdown(fn func(context.Context) error) Option {
 		return nil
 	}
 }
+
+// WithMetricsShutdown registers the callback that flushes and stops the
+// OpenTelemetry meter provider; App.Shutdown invokes it. It fails if fn is nil.
 func WithMetricsShutdown(fn func(context.Context) error) Option {
 	return func(d *appDeps) error {
 		if fn == nil {

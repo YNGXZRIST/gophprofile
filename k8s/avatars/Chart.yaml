@@ -1,0 +1,40 @@
+apiVersion: v2
+name: goph-profile
+description: Goph Profile
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+dependencies:
+  - name: postgresql
+    version: 18.8.5
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: postgresql.enabled
+  - name: rabbitmq
+    version: 16.0.4
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: rabbitmq.enabled
+  - name: minio
+    version: 17.0.21
+    repository: https://charts.bitnami.com/bitnami
+    condition: minio.enabled
+  - name: opentelemetry-collector
+    version: 0.165.0
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    condition: opentelemetry-collector.enabled
+  - name: jaeger
+    version: 4.12.0
+    repository: https://jaegertracing.github.io/helm-charts
+    condition: jaeger.enabled
+  - name: loki
+    version: 18.7.1
+    repository: https://grafana-community.github.io/helm-charts/
+    condition: loki.enabled
+  - name: prometheus
+    version: 29.21.0
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: prometheus.enabled
+  - name: grafana
+    version: 12.1.8
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: grafana.enabled
+

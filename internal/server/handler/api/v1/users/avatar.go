@@ -14,10 +14,16 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// AttrCallerId is the attribute key carrying the identifier of the caller taken
+// from the X-User-ID header in tracing spans and structured log records.
 const (
 	AttrCallerId = "caller.id"
 )
 
+// Avatar handles GET /api/v1/users/{userID}/avatar. It returns the current
+// avatar of the user as JSON.
+// Responds 200 on success, 404 when the user has no avatar and 500 on any other
+// failure.
 func (h *Handler) Avatar(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "Avatar")
 	defer span.End()
@@ -37,6 +43,12 @@ func (h *Handler) Avatar(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, toResponse(avatar))
 }
 
+// DeleteAvatar handles DELETE /api/v1/users/{userID}/avatar. It removes the
+// current avatar of the user, and only the owner may do so: the X-User-ID
+// header must match the userID path segment.
+// Responds 204 on success, 400 when the X-User-ID header is missing,
+// 403 when the caller is a different user, 404 when the user has no avatar and
+// 500 on any other failure.
 func (h *Handler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "DeleteAvatar")
 	defer span.End()

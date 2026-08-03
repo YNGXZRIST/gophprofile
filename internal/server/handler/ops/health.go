@@ -7,6 +7,10 @@ import (
 	"net/http"
 )
 
+// Health handles GET /health. It runs the dependency health checks and writes
+// the resulting report as JSON.
+// Responds 200 when every dependency is healthy, 503 when at least one is not
+// and 500 when the report cannot be encoded.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	report := h.service.HealthCheck(ctx)

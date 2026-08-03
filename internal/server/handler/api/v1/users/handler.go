@@ -1,3 +1,6 @@
+// Package users implements the /users endpoints of the version 1 API, exposing
+// the avatars that belong to a particular user. The routes are registered
+// relative to the /api/v1 mount point.
 package users
 
 import (
@@ -16,12 +19,15 @@ type Service interface {
 	DeleteUserAvatar(ctx context.Context, userID string) error
 }
 
+// Handler serves the user-avatar endpoints of the version 1 API.
 type Handler struct {
 	svc    Service
 	tracer trace.Tracer
 	log    *slog.Logger
 }
 
+// NewHandler returns a Handler that serves user-avatar requests through svc and
+// reports errors to lgr.
 func NewHandler(svc Service, lgr *slog.Logger) *Handler {
 	return &Handler{
 		svc:    svc,

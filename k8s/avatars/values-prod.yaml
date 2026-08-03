@@ -1,0 +1,40 @@
+image:
+  repository: avatar-service
+  pullPolicy: IfNotPresent
+
+server:
+  replicaCount: 3
+
+worker:
+  replicaCount: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: true
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+  hosts:
+    - host: avatars.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+otel:
+  environment: production
+
+config:
+  s3Endpoint: "avatars-minio:9000"
+  s3Bucket: avatars
+  s3Region: us-east-1
+  s3UseSSL: "false"

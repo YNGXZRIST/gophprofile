@@ -1,3 +1,7 @@
+// Package service holds the business logic of the avatar server: it validates
+// and stores uploaded images in S3, keeps their metadata in the database,
+// publishes thumbnail and deletion events through the transactional outbox, and
+// reports the health of the underlying infrastructure.
 package service
 
 import (
@@ -27,6 +31,10 @@ const (
 	failure = "failure"
 )
 
+// AvatarService implements the avatar use cases on top of the metadata
+// repository, the S3 storage and the transactional outbox. Metadata changes and
+// the events announcing them are committed in a single transaction, so the
+// background workers never see an event without the matching record.
 type AvatarService struct {
 	repository avatarRepository
 	outbox     outboxRepository
@@ -34,6 +42,10 @@ type AvatarService struct {
 	log        *slog.Logger
 	txManager  txManager
 }
+
+// AvatarProp carries the collaborators required to build an AvatarService.
+// All of them are mandatory: the service dereferences each one during normal
+// operation.
 type AvatarProp struct {
 	Repository avatarRepository
 	Outbox     outboxRepository
@@ -42,6 +54,9 @@ type AvatarProp struct {
 	TxManager  txManager
 }
 
+// NewAvatarService returns an AvatarService wired with the given collaborators.
+// It only stores them, so it never fails and opens no connection; missing
+// collaborators surface later as a panic when the corresponding use case runs.
 func NewAvatarService(prop AvatarProp) *AvatarService {
 	return &AvatarService{
 		repository: prop.Repository,

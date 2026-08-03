@@ -35,6 +35,11 @@ type metadataResponse struct {
 	UpdatedAt  time.Time   `json:"updated_at"`
 }
 
+// Metadata handles GET /api/v1/avatars/{id}/metadata. It returns the stored
+// avatar attributes as JSON: file name, MIME type, size, dimensions, the
+// available thumbnails and the creation and update timestamps.
+// Responds 200 on success, 404 when the avatar does not exist and 500 on any
+// other failure.
 func (h *Handler) Metadata(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), "Metadata")
 	defer span.End()

@@ -1,3 +1,5 @@
+// Package migrations embeds the PostgreSQL schema migrations and applies them
+// to a database at startup.
 package migrations
 
 import (
@@ -14,6 +16,9 @@ import (
 // FS holds migration SQL files embedded in the binary.
 var FS embed.FS
 
+// Driver names used to reach PostgreSQL: PGX is the database/sql driver the
+// connection is opened with, Postgres is the golang-migrate database name the
+// migration runner is told to use.
 const (
 	PGX      = "pgx"
 	Postgres = "postgres"

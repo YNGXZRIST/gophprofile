@@ -1,3 +1,7 @@
+// Package metrics declares the OpenTelemetry instruments of the avatar server.
+// The instruments are created once at package initialisation and are safe for
+// concurrent use, so the services can record measurements through the exported
+// variables directly.
 package metrics
 
 import (
@@ -7,10 +11,15 @@ import (
 
 var meter = otel.Meter("gophprofile/server")
 
+// TotalAvatarsUpload counts avatar upload attempts, labelled by their outcome.
 var TotalAvatarsUpload = newInt64Counter(
 	"avatars_uploads_total",
 	"Total number of avatar uploads",
 )
+
+// UploadDuration records how long storing an avatar in S3 takes, in seconds,
+// labelled by outcome so that failed uploads can be told apart from successful
+// ones.
 var UploadDuration = newFloat64Histogram(
 	"avatars_upload_duration_seconds",
 	"Avatar upload duration",

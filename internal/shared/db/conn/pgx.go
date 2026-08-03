@@ -16,6 +16,8 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// Labels prefixed onto errors returned by this package so the failing layer and
+// call site can be identified from the error message.
 const (
 	// DBLabel is base label for DB-related errors.
 	DBLabel = "DB"

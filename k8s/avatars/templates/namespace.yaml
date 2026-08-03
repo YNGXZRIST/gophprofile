@@ -1,0 +1,14 @@
+{{- if .Values.namespace.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    {{- include "avatars.labels" . | nindent 4 }}
+    pod-security.kubernetes.io/enforce: {{ .Values.namespace.podSecurityStandards.enforce }}
+    pod-security.kubernetes.io/enforce-version: {{ .Values.namespace.podSecurityStandards.version }}
+    pod-security.kubernetes.io/audit: {{ .Values.namespace.podSecurityStandards.audit }}
+    pod-security.kubernetes.io/audit-version: {{ .Values.namespace.podSecurityStandards.version }}
+    pod-security.kubernetes.io/warn: {{ .Values.namespace.podSecurityStandards.warn }}
+    pod-security.kubernetes.io/warn-version: {{ .Values.namespace.podSecurityStandards.version }}
+{{- end }}

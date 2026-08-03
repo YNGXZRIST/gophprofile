@@ -9,8 +9,15 @@ import (
 	"log/slog"
 )
 
+// Option customises the dependencies Bootstrap uses to assemble the App.
+// Options are applied in order and an option that rejects its argument aborts
+// the bootstrap with that error.
 type Option = deps.Option[appDeps]
 
+// WithDB injects an already open database pool, which is convenient for tests
+// and for sharing a pool between components. Without it Bootstrap opens its own
+// pool from the configured DSN and closes it on Shutdown. Passing a nil pool is
+// rejected with an error.
 func WithDB(db *conn.DB) Option {
 	return func(d *appDeps) error {
 		if db == nil {
@@ -21,6 +28,9 @@ func WithDB(db *conn.DB) Option {
 	}
 }
 
+// WithLogger sets the logger shared by the handlers and services. Without it
+// Bootstrap falls back to a JSON logger writing to stdout and enriching records
+// with trace identifiers. Passing a nil logger is rejected with an error.
 func WithLogger(log *slog.Logger) Option {
 	return func(d *appDeps) error {
 		if log == nil {
@@ -30,6 +40,12 @@ func WithLogger(log *slog.Logger) Option {
 		return nil
 	}
 }
+
+// WithConfig loads the configuration from the environment as a side effect of
+// being applied, so it reads the process environment at bootstrap time. This
+// option is mandatory: Bootstrap refuses to continue when no configuration was
+// provided, since the server address, database DSN, broker URL and S3 settings
+// all come from it. It fails if the loader returns nothing.
 func WithConfig() Option {
 	return func(d *appDeps) error {
 		cfg := config.Load()
@@ -40,6 +56,11 @@ func WithConfig() Option {
 		return nil
 	}
 }
+
+// WithTracerShutdown registers the flush function of the OpenTelemetry tracer
+// provider owned by the caller, so that Shutdown can drain pending spans.
+// Without it the tracer is simply left untouched on teardown and buffered spans
+// may be lost. Passing a nil function is rejected with an error.
 func WithTracerShutdown(fn func(context.Context) error) Option {
 	return func(d *appDeps) error {
 		if fn == nil {
@@ -49,6 +70,11 @@ func WithTracerShutdown(fn func(context.Context) error) Option {
 		return nil
 	}
 }
+
+// WithLoggerShutdown registers the flush function of the OpenTelemetry logger
+// provider owned by the caller, so that Shutdown can drain buffered log records.
+// Without it the provider is left untouched on teardown and pending records may
+// be lost. Passing a nil function is rejected with an error.
 func WithLoggerShutdown(fn func(context.Context) error) Option {
 	return func(d *appDeps) error {
 		if fn == nil {
@@ -58,6 +84,12 @@ func WithLoggerShutdown(fn func(context.Context) error) Option {
 		return nil
 	}
 }
+
+// WithMetricsShutdown registers the flush function of the OpenTelemetry meter
+// provider owned by the caller, so that Shutdown can export the last collected
+// measurements. Without it the provider is left untouched on teardown and the
+// final metrics may never be exported. Passing a nil function is rejected with
+// an error.
 func WithMetricsShutdown(fn func(context.Context) error) Option {
 	return func(d *appDeps) error {
 		if fn == nil {

@@ -1,0 +1,40 @@
+{{- $otel := index .Values "opentelemetry-collector" }}
+{{- if .Values.prometheus.server.configMapOverrideName }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-{{ .Values.prometheus.server.configMapOverrideName }}
+  labels:
+    {{- include "avatars.labels" . | nindent 4 }}
+    app.kubernetes.io/component: prometheus
+data:
+  prometheus.yml: |-
+{{ tpl (.Files.Get "files/prometheus.yml") . | indent 4 }}
+{{- end }}
+{{- if and $otel.configMap.existingName (not $otel.configMap.create) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-otel-config
+  labels:
+    {{- include "avatars.labels" . | nindent 4 }}
+    app.kubernetes.io/component: otel-collector
+data:
+  relay: |-
+{{ tpl (.Files.Get "files/otel-collector-config.yml") . | indent 4 }}
+{{- end }}
+{{- if .Values.grafana.datasources.secretName }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Release.Name }}-grafana-datasources
+  labels:
+    {{- include "avatars.labels" . | nindent 4 }}
+    app.kubernetes.io/component: grafana
+type: Opaque
+stringData:
+  datasources.yaml: |-
+{{ tpl (.Files.Get "files/grafana-datasources.yml") . | indent 4 }}
+{{- end }}

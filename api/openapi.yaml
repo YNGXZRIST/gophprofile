@@ -1,0 +1,463 @@
+openapi: 3.0.3
+
+info:
+  title: GophProfile API
+  description: |
+    Микросервис управления аватарками пользователей.
+
+    Пользователь загружает изображение через `POST /api/v1/avatars`, сервис сохраняет
+    оригинал в S3, метаданные — в PostgreSQL, и через Transactional Outbox ставит
+    событие в RabbitMQ. Worker асинхронно генерирует миниатюры `100x100` и `300x300`.
+
+    Идентификация пользователя — заголовок `X-User-ID` на изменяющих операциях.
+    Полноценной аутентификации нет: сервис рассчитан на работу за API-gateway,
+    который проверяет токен и подставляет этот заголовок.
+  version: 1.0.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Локальный запуск (docker compose или kubectl port-forward)
+  - url: http://avatars.example.com
+    description: Kubernetes через Ingress
+
+tags:
+  - name: avatars
+    description: Операции с аватарками по их идентификатору
+  - name: users
+    description: Операции с текущей аватаркой пользователя
+  - name: ops
+    description: Служебные эндпоинты
+
+paths:
+  /health:
+    get:
+      tags: [ops]
+      summary: Проверка состояния сервиса
+      description: |
+        Проверяет доступность PostgreSQL, S3 и RabbitMQ. Используется как liveness-
+        и readiness-проба в Kubernetes. Эндпоинт исключён из трассировки.
+      operationId: health
+      responses:
+        '200':
+          description: Все зависимости доступны
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                db: ok
+                s3: ok
+                broker: ok
+        '503':
+          description: Одна или несколько зависимостей недоступны
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                db: ok
+                s3: unavailable
+                broker: ok
+
+  /api/v1/avatars:
+    post:
+      tags: [avatars]
+      summary: Загрузить аватарку
+      description: |
+        Принимает изображение в `multipart/form-data`, сохраняет оригинал в S3
+        и создаёт запись со статусом `pending`. Миниатюры генерируются асинхронно,
+        поэтому сразу после ответа они ещё недоступны.
+      operationId: addAvatar
+      parameters:
+        - $ref: '#/components/parameters/UserIDHeader'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Файл изображения. Допустимые типы — JPEG, PNG, WebP.
+      responses:
+        '201':
+          description: Аватарка принята в обработку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarCreated'
+        '400':
+          description: |
+            Отсутствует заголовок `X-User-ID`, не передан файл или его формат
+            не поддерживается.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                missingHeader:
+                  value:
+                    error: X-User-ID header is required
+                invalidFormat:
+                  value:
+                    error: Invalid file format
+        '413':
+          description: Файл превышает допустимый размер
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: File too large
+                max_size: 10485760
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/avatars/{id}:
+    get:
+      tags: [avatars]
+      summary: Получить изображение аватарки
+      description: |
+        Возвращает бинарные данные изображения. Без параметра `size` отдаётся оригинал.
+
+        Ответ снабжается заголовками `ETag` и `Cache-Control: max-age=86400`.
+        Если клиент прислал `If-None-Match` с совпадающим значением, возвращается `304`
+        без тела.
+      operationId: getAvatar
+      parameters:
+        - $ref: '#/components/parameters/AvatarID'
+        - name: size
+          in: query
+          required: false
+          description: Размер миниатюры. Без параметра возвращается оригинал.
+          schema:
+            type: string
+            enum: ['100x100', '300x300']
+        - name: If-None-Match
+          in: header
+          required: false
+          description: Значение ETag из предыдущего ответа для условного запроса.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Изображение
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: max-age=86400
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: Изображение не изменилось с момента, указанного в If-None-Match
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [avatars]
+      summary: Удалить аватарку
+      description: |
+        Помечает аватарку удалённой и ставит задачу на удаление файлов из S3
+        в очередь. Удалить можно только собственную аватарку — владелец
+        определяется по заголовку `X-User-ID`.
+      operationId: deleteAvatar
+      parameters:
+        - $ref: '#/components/parameters/AvatarID'
+        - $ref: '#/components/parameters/UserIDHeader'
+      responses:
+        '204':
+          description: Аватарка удалена
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: Попытка удалить чужую аватарку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Forbidden
+                details: You can only delete your own avatars
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/avatars/{id}/metadata:
+    get:
+      tags: [avatars]
+      summary: Получить метаданные аватарки
+      description: |
+        Возвращает сведения о файле, размерах оригинала и списке готовых миниатюр.
+        Пока worker не отработал, массив `thumbnails` может быть пустым.
+      operationId: getAvatarMetadata
+      parameters:
+        - $ref: '#/components/parameters/AvatarID'
+      responses:
+        '200':
+          description: Метаданные аватарки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarMetadata'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/users/{userID}/avatar:
+    get:
+      tags: [users]
+      summary: Получить текущую аватарку пользователя
+      description: Возвращает бинарные данные активной аватарки пользователя.
+      operationId: getUserAvatar
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Изображение
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [users]
+      summary: Удалить текущую аватарку пользователя
+      operationId: deleteUserAvatar
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+        - $ref: '#/components/parameters/UserIDHeader'
+      responses:
+        '204':
+          description: Аватарка удалена
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/users/{userID}/avatars:
+    get:
+      tags: [users]
+      summary: Список аватарок пользователя
+      description: Возвращает все аватарки пользователя, включая исторические.
+      operationId: listUserAvatars
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Список аватарок
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserAvatar'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    AvatarID:
+      name: id
+      in: path
+      required: true
+      description: Идентификатор аватарки
+      schema:
+        type: string
+        format: uuid
+
+    UserID:
+      name: userID
+      in: path
+      required: true
+      description: Идентификатор пользователя
+      schema:
+        type: string
+
+    UserIDHeader:
+      name: X-User-ID
+      in: header
+      required: true
+      description: |
+        Идентификатор пользователя, выполняющего операцию. Подставляется
+        вышестоящим API-gateway после проверки токена.
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос или отсутствует обязательный заголовок
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: X-User-ID header is required
+
+    NotFound:
+      description: Аватарка не найдена
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Avatar not found
+
+    InternalError:
+      description: Внутренняя ошибка сервиса
+
+  schemas:
+    HealthResponse:
+      type: object
+      description: Состояние внешних зависимостей сервиса
+      properties:
+        db:
+          type: string
+          example: ok
+        s3:
+          type: string
+          example: ok
+        broker:
+          type: string
+          example: ok
+
+    AvatarCreated:
+      type: object
+      description: Ответ на успешную загрузку аватарки
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+        url:
+          type: string
+          description: Ссылка на изображение
+        status:
+          type: string
+          description: Статус обработки. Сразу после загрузки — pending.
+          enum: [pending, processing, ready, failed]
+        created_at:
+          type: string
+          format: date-time
+
+    UserAvatar:
+      type: object
+      description: Элемент списка аватарок пользователя
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, ready, failed]
+        created_at:
+          type: string
+          format: date-time
+
+    Dimensions:
+      type: object
+      description: Размеры изображения в пикселях
+      properties:
+        width:
+          type: integer
+        height:
+          type: integer
+
+    Thumbnail:
+      type: object
+      description: Готовая миниатюра
+      properties:
+        size:
+          type: string
+          example: 100x100
+        url:
+          type: string
+
+    AvatarMetadata:
+      type: object
+      description: Полные метаданные аватарки
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+        file_name:
+          type: string
+        mime_type:
+          type: string
+          example: image/jpeg
+        size:
+          type: integer
+          format: int64
+          description: Размер оригинала в байтах
+        dimensions:
+          $ref: '#/components/schemas/Dimensions'
+        thumbnails:
+          type: array
+          items:
+            $ref: '#/components/schemas/Thumbnail'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      description: Стандартный формат ошибки
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Краткое описание ошибки
+        details:
+          type: string
+          description: Уточнение, присутствует не всегда
+        max_size:
+          type: integer
+          format: int64
+          description: Максимально допустимый размер файла в байтах

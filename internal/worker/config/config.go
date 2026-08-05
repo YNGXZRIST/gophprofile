@@ -8,10 +8,12 @@ import (
 )
 
 // Flags holds the worker configuration: the PostgreSQL DSN, the RabbitMQ
-// connection URL and the S3 object storage settings.
+// connection URL, the address the Prometheus metrics endpoint listens on and
+// the S3 object storage settings.
 type Flags struct {
 	DatabaseDSN string
 	RabbitMQURL string
+	MetricsAddr string
 	S3          s3.Config
 }
 
@@ -22,6 +24,7 @@ func Load() *Flags {
 	return &Flags{
 		DatabaseDSN: env.Get("DATABASE_DSN", "postgres://avatars:avatars@localhost:5432/avatars?sslmode=disable"),
 		RabbitMQURL: env.Get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+		MetricsAddr: env.Get(env.MetricsAddr, env.DefaultMetricsAddr),
 		S3: s3.Config{
 			Endpoint:  env.Get("S3_ENDPOINT", "localhost:9000"),
 			AccessKey: env.Get("S3_ACCESS_KEY", "minioadmin"),

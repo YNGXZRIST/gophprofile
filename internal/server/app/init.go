@@ -15,6 +15,7 @@ import (
 	"gophprofile/internal/shared/db/trmanager"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"gophprofile/internal/shared/logger"
+	"gophprofile/internal/shared/metrics"
 	"gophprofile/internal/shared/s3"
 	"gophprofile/migrations"
 	"log/slog"
@@ -28,6 +29,7 @@ type appDeps struct {
 	db              *conn.DB
 	s3              *s3.Client
 	broker          *broker.Broker
+	metricsServer   *http.Server
 	shutdownTracer  func(context.Context) error
 	shutdownLogger  func(context.Context) error
 	shutdownMetrics func(context.Context) error
@@ -66,6 +68,12 @@ func (d *appDeps) checkAndSetBroker() error {
 	}
 	d.broker = br
 	return nil
+}
+func (d *appDeps) checkAndSetMetricsServer() {
+	if d.metricsServer != nil {
+		return
+	}
+	d.metricsServer = metrics.NewServer(d.cfg.MetricsAddr)
 }
 func (d *appDeps) migrate() error {
 	return migrations.Migrate(d.cfg.DatabaseDSN)

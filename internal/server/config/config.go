@@ -8,11 +8,12 @@ import (
 	"gophprofile/internal/shared/s3"
 )
 
-// Flags holds the runtime settings of the server: the address the HTTP server
-// listens on, the PostgreSQL connection string, the RabbitMQ URL and the S3
-// storage credentials.
+// Flags holds the runtime settings of the server: the addresses the HTTP server
+// and the Prometheus metrics endpoint listen on, the PostgreSQL connection
+// string, the RabbitMQ URL and the S3 storage credentials.
 type Flags struct {
 	ServerAddr  string
+	MetricsAddr string
 	DatabaseDSN string
 	RabbitMQURL string
 	S3          s3.Config
@@ -25,6 +26,7 @@ type Flags struct {
 func Load() *Flags {
 	return &Flags{
 		ServerAddr:  env.Get(env.ServerAddr, ":8080"),
+		MetricsAddr: env.Get(env.MetricsAddr, env.DefaultMetricsAddr),
 		DatabaseDSN: env.Get(env.DatabaseDSN, "postgres://avatars:avatars@localhost:5432/avatars?sslmode=disable"),
 		RabbitMQURL: env.Get(env.RabbitMQURL, "amqp://guest:guest@localhost:5672/"),
 		S3: s3.Config{

@@ -12,8 +12,22 @@ worker:
 autoscaling:
   enabled: false
 
+metrics:
+  enabled: true
+  port: 9100
+  portName: metrics
+  path: /metrics
+  scrapeInterval: 15s
+
 networkPolicy:
   enabled: false
+  ingressFromServer:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik
 
 ingress:
   enabled: true
@@ -35,10 +49,10 @@ config:
   s3UseSSL: "false"
 
 secrets:
-  databaseUrl: "postgres://avatars:avatars@avatars-postgresql:5432/avatars?sslmode=disable"
-  rabbitmqUrl: "amqp://guest:guest@avatars-rabbitmq:5672/"
-  s3AccessKey: "minioadmin"
-  s3SecretKey: "minioadmin"
+  databaseUrl: #rewrite
+  rabbitmqUrl: #rewrite
+  s3AccessKey: #rewrite
+  s3SecretKey: #rewrite
 
 global:
   security:
@@ -46,8 +60,8 @@ global:
 
 postgresql:
   auth:
-    username: avatars
-    password: avatars
+    username: #rewrite
+    password: #rewrite
     database: avatars
 
 rabbitmq:
@@ -57,8 +71,8 @@ rabbitmq:
     image:
       repository: bitnamilegacy/os-shell
   auth:
-    username: guest
-    password: guest
+    username: #rewrite
+    password: #rewrite
 
 minio:
   image:
@@ -69,13 +83,19 @@ minio:
     image:
       repository: bitnamilegacy/minio-object-browser
   auth:
-    rootUser: minioadmin
-    rootPassword: minioadmin
+    rootUser: #rewrite
+    rootPassword: #rewrite
   defaultBuckets: avatars
 
 grafana:
   admin:
-    user: admin
-    password: admin
+    user: #rewrite
+    password: #rewrite
   image:
     repository: bitnamilegacy/grafana
+
+prometheus:
+  alertmanager:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false

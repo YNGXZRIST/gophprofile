@@ -7,6 +7,7 @@ import (
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/deps"
 	"log/slog"
+	"net/http"
 )
 
 // Option customises the dependencies Bootstrap uses to assemble the App.
@@ -37,6 +38,21 @@ func WithLogger(log *slog.Logger) Option {
 			return errors.New("logger is nil")
 		}
 		d.log = log
+		return nil
+	}
+}
+
+// WithMetricsServer injects the HTTP server exposing the Prometheus scrape
+// endpoint, which is convenient for tests and for binding it to a custom
+// address or handler. Without it Bootstrap builds its own server listening on
+// the configured metrics address. Passing a nil server is rejected with an
+// error.
+func WithMetricsServer(srv *http.Server) Option {
+	return func(d *appDeps) error {
+		if srv == nil {
+			return errors.New("metrics server is nil")
+		}
+		d.metricsServer = srv
 		return nil
 	}
 }

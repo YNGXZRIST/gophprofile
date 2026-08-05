@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"gophprofile/internal/shared/deps"
 	"net/http"
+
+	"golang.org/x/sync/errgroup"
 )
 
 const (
@@ -20,8 +22,9 @@ const (
 // dependency created during bootstrap. It is created by Bootstrap and must be
 // released with Shutdown once Start returns.
 type App struct {
-	deps   *appDeps
-	server *http.Server
+	deps    *appDeps
+	server  *http.Server
+	metrics *http.Server
 }
 
 // Bootstrap builds a ready-to-run App from the given options.
@@ -58,19 +61,35 @@ func Bootstrap(opts ...Option) (_ *App, err error) {
 	if err = d.migrate(); err != nil {
 		return nil, fmt.Errorf("failed execute migrations:%w", err)
 	}
+	d.checkAndSetMetricsServer()
 	server, errS := d.initServer()
 	if errS != nil {
 		return nil, fmt.Errorf("failed to initialize server:%w", errS)
 	}
-	return &App{deps: d, server: server}, nil
+	return &App{deps: d, server: server, metrics: d.metricsServer}, nil
 
 }
 
-// Start serves HTTP requests on the configured address and blocks until the
-// server stops. A shutdown triggered through Shutdown is not an error and
-// yields nil; any other listen or serve failure is returned as is.
+// Start serves HTTP requests on the configured address and, alongside it, the
+// Prometheus scrape endpoint on the metrics address. It blocks until both
+// listeners stop. A shutdown triggered through Shutdown is not an error and
+// yields nil; any other listen or serve failure is returned as is, and the
+// first such failure ends Start even if the other listener is still running.
 func (a *App) Start() error {
-	if err := a.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	g := errgroup.Group{}
+	g.Go(func() error {
+		return serve(a.server)
+	})
+	if a.metrics != nil {
+		g.Go(func() error {
+			return serve(a.metrics)
+		})
+	}
+	return g.Wait()
+}
+
+func serve(srv *http.Server) error {
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
@@ -90,6 +109,11 @@ func (a *App) Shutdown(ctx context.Context) error {
 	if a.server != nil {
 		if err := a.server.Shutdown(ctx); err != nil {
 			errs = append(errs, err)
+		}
+	}
+	if a.metrics != nil {
+		if err := a.metrics.Shutdown(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("metrics endpoint shutdown: %w", err))
 		}
 	}
 	if a.deps.broker != nil {

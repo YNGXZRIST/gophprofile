@@ -212,6 +212,7 @@ make helm-dev CREATE_NS= NAMESPACE=gophprofile HELM_ARGS='--set namespace.create
 | Переменная       | Назначение                               | Пример                                                        |
 | ---------------- | ---------------------------------------- | ------------------------------------------------------------- |
 | `SERVER_ADDR`    | Адрес HTTP-сервера                       | `:8080`                                                       |
+| `METRICS_ADDR`   | Адрес эндпоинта `/metrics` для Prometheus | `:9100`                                                      |
 | `DATABASE_DSN`   | Строка подключения к PostgreSQL          | `postgres://avatars:avatars@postgres:5432/avatars?sslmode=disable` |
 | `RABBITMQ_URL`   | Строка подключения к RabbitMQ            | `amqp://guest:guest@rabbitmq:5672/`                           |
 | `S3_ENDPOINT`    | Адрес S3/MinIO                           | `minio:9000`                                                 |
@@ -351,7 +352,7 @@ Server и worker собираются из одного образа и разл
    Jaeger + Loki + Prometheus ──▶ Grafana
 ```
 
-Приложение отправляет телеметрию само — эндпоинта `/metrics` у него нет, Prometheus скрейпит коллектор.
+Метрики идут двумя путями: приложение отправляет телеметрию по OTLP в коллектор (Prometheus скрейпит его на `:8889`) и параллельно отдаёт те же инструменты на `:9100/metrics`, откуда Prometheus забирает их напрямую с подов. Второй путь работает, даже если коллектор недоступен.
 
 Подробные диаграммы, таблица объектов чарта и раздел безопасности — в [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 

@@ -7,6 +7,7 @@ import (
 	"gophprofile/internal/shared/deps"
 	"gophprofile/internal/worker/config"
 	"log/slog"
+	"net/http"
 )
 
 // Option is a functional option for Bootstrap. Options are applied in order
@@ -33,6 +34,20 @@ func WithLogger(log *slog.Logger) Option {
 			return errors.New("logger is nil")
 		}
 		d.log = log
+		return nil
+	}
+}
+
+// WithMetricsServer injects the HTTP server exposing the Prometheus scrape
+// endpoint, so Bootstrap skips building its own from the configured metrics
+// address. Useful in tests and when binding a custom address. It fails if srv
+// is nil.
+func WithMetricsServer(srv *http.Server) Option {
+	return func(d *appDeps) error {
+		if srv == nil {
+			return errors.New("metrics server is nil")
+		}
+		d.metricsServer = srv
 		return nil
 	}
 }

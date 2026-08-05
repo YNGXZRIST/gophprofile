@@ -17,11 +17,16 @@ const (
 // Version is the application version reported as an OpenTelemetry resource attribute.
 const Version = "1.0.0"
 
+// DefaultMetricsAddr is the address the Prometheus scrape endpoint listens on
+// when METRICS_ADDR is not set.
+const DefaultMetricsAddr = ":9100"
+
 // Names of the environment variables read by the server and the worker.
 const (
 	OtelServiceName = "OTEL_SERVICE_NAME"
 	DatabaseDSN     = "DATABASE_DSN"
 	ServerAddr      = "SERVER_ADDR"
+	MetricsAddr     = "METRICS_ADDR"
 	RabbitMQURL     = "RABBITMQ_URL"
 	S3Endpoint      = "S3_ENDPOINT"
 	S3AccessKey     = "S3_ACCESS_KEY"

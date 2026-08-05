@@ -33,7 +33,19 @@
 cover.out
 coverage.out
 
-# Helm values с секретами (в git не попадают, передаются через -f при деплое)
+# Helm values
 secrets*.yaml
 values-*.local.yaml
 *.secrets.yaml
+
+# Local values 
+k8s/avatars/values-local.yaml
+/k8s/avatars/charts/grafana-12.1.8.tgz
+/k8s/avatars/charts/jaeger-4.12.0.tgz
+/k8s/avatars/charts/loki-18.7.1.tgz
+/k8s/avatars/charts/minio-17.0.21.tgz
+/k8s/avatars/charts/opentelemetry-collector-0.165.0.tgz
+/k8s/avatars/charts/prometheus-29.21.0.tgz
+/k8s/avatars/charts/postgresql-18.8.5.tgz
+/k8s/avatars/charts/rabbitmq-16.0.4.tgz
+/k8s/avatars/values-local.yaml

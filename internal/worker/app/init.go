@@ -8,11 +8,13 @@ import (
 	"gophprofile/internal/shared/db/conn"
 	"gophprofile/internal/shared/errors/labelerrors"
 	"gophprofile/internal/shared/logger"
+	"gophprofile/internal/shared/metrics"
 	"gophprofile/internal/shared/s3"
 	"gophprofile/internal/worker/config"
 	"gophprofile/internal/worker/consumer"
 	"gophprofile/internal/worker/publisher"
 	"log/slog"
+	"net/http"
 	"os"
 	"time"
 )
@@ -27,6 +29,7 @@ type appDeps struct {
 	broker          *broker.Broker
 	outbox          *repository.OutboxRepository
 	avatar          *repository.AvatarRepository
+	metricsServer   *http.Server
 	shutdownTracer  func(context.Context) error
 	shutdownLogger  func(context.Context) error
 	shutdownMetrics func(context.Context) error
@@ -107,6 +110,13 @@ func (d *appDeps) initConsumer() *consumer.Consumer {
 		S3:     d.s3,
 		Log:    d.log,
 	})
+}
+
+func (d *appDeps) checkAndSetMetricsServer() {
+	if d.metricsServer != nil {
+		return
+	}
+	d.metricsServer = metrics.NewServer(d.cfg.MetricsAddr)
 }
 
 func (d *appDeps) initRepos() {

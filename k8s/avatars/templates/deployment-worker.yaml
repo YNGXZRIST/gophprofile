@@ -13,9 +13,16 @@ spec:
       app.kubernetes.io/component: worker
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- if or .Values.metrics.enabled .Values.podAnnotations }}
       annotations:
+        {{- if .Values.metrics.enabled }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.metrics.port | quote }}
+        prometheus.io/path: {{ .Values.metrics.path | quote }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       labels:
         {{- include "avatars.labels" . | nindent 8 }}
@@ -40,7 +47,17 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
             {{- toYaml .Values.worker.command | nindent 12 }}
+          {{- if .Values.metrics.enabled }}
+          ports:
+            - name: {{ .Values.metrics.portName }}
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+          {{- end }}
           env:
+            {{- if .Values.metrics.enabled }}
+            - name: METRICS_ADDR
+              value: ":{{ .Values.metrics.port }}"
+            {{- end }}
             {{- if .Values.otel.enabled }}
             - name: POD_NAME
               valueFrom:

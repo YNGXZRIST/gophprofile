@@ -10,6 +10,7 @@ import (
 	"gophprofile/internal/shared/deps"
 	"gophprofile/internal/worker/consumer"
 	"gophprofile/internal/worker/publisher"
+	"net/http"
 	"sync"
 )
 
@@ -24,6 +25,7 @@ type App struct {
 	deps      *appDeps
 	publisher *publisher.Publisher
 	consumer  *consumer.Consumer
+	metrics   *http.Server
 }
 
 // Bootstrap builds an App from the given options. Dependencies that were not
@@ -52,8 +54,14 @@ func Bootstrap(opts ...Option) (_ *App, err error) {
 		return nil, fmt.Errorf("failed to declare queues:%w", err)
 	}
 	d.initRepos()
+	d.checkAndSetMetricsServer()
 
-	return &App{deps: d, publisher: d.initPublisher(), consumer: d.initConsumer()}, nil
+	return &App{
+		deps:      d,
+		publisher: d.initPublisher(),
+		consumer:  d.initConsumer(),
+		metrics:   d.metricsServer,
+	}, nil
 }
 
 // Start runs the outbox publisher and the queue consumer concurrently and
@@ -73,6 +81,15 @@ func (a *App) Start(ctx context.Context) {
 		defer wg.Done()
 		a.consumer.Run(ctx)
 	}()
+	if a.metrics != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := a.metrics.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				a.deps.log.Error("metrics endpoint stopped", "error", err)
+			}
+		}()
+	}
 
 	wg.Wait()
 }
@@ -84,6 +101,11 @@ func (a *App) Start(ctx context.Context) {
 // clean shutdown. Call it after Start has returned.
 func (a *App) Shutdown(ctx context.Context) error {
 	var errs []error
+	if a.metrics != nil {
+		if err := a.metrics.Shutdown(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("metrics endpoint shutdown: %w", err))
+		}
+	}
 	if a.deps.broker != nil {
 		if err := a.deps.broker.Close(); err != nil {
 			errs = append(errs, err)

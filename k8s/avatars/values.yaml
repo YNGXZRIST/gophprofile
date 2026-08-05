@@ -79,6 +79,13 @@ worker:
       cpu: 500m
       memory: 512Mi
 
+metrics:
+  enabled: true
+  port: 9100
+  portName: metrics
+  path: /metrics
+  scrapeInterval: 15s
+
 otel:
   enabled: true
   endpoint: ""
@@ -144,14 +151,49 @@ httpRoute:
 
 networkPolicy:
   enabled: true
-  ingressFrom:
+  metricsScrapeFrom:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+          app.kubernetes.io/component: server
+  ingressFromServer:
     - namespaceSelector:
         matchLabels:
-          name: ingress-nginx
-  egressTo:
+          kubernetes.io/metadata.name: ingress-nginx
+  egressToServer:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: postgresql
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: minio
+          app.kubernetes.io/component: minio
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: rabbitmq
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: opentelemetry-collector
     - namespaceSelector:
         matchLabels:
-          name: database
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  egressToWorker:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: postgresql
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: minio
+          app.kubernetes.io/component: minio
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: rabbitmq
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: opentelemetry-collector
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: kube-system
@@ -234,7 +276,6 @@ grafana:
     secretName: '{{ .Release.Name }}-grafana-datasources'
   dashboardsProvider:
     enabled: true
-    configMapName: ""
   dashboardsConfigMaps:
     - configMapName: '{{ .Release.Name }}-grafana-dashboards'
       fileName: logs.json

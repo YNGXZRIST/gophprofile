@@ -1,0 +1,29 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "avatars.fullname" . }}-server
+  labels:
+    {{- include "avatars.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "avatars.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        {{- toYaml .Values.networkPolicy.ingressFromServer | nindent 8 }}
+    {{- if .Values.metrics.enabled }}
+    - from:
+        {{- toYaml .Values.networkPolicy.metricsScrapeFrom | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.metrics.port }}
+    {{- end }}
+  egress:
+    - to:
+        {{- toYaml .Values.networkPolicy.egressToServer | nindent 8 }}
+{{- end }}

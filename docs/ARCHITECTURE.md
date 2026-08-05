@@ -164,7 +164,11 @@ PostgreSQL, MinIO и RabbitMQ ставятся сабчартами вместе
    Jaeger + Loki + Prometheus ──▶ Grafana (дашборды и датасорсы из чарта)
 ```
 
-Приложение **отправляет** телеметрию само по OTLP gRPC — HTTP-эндпоинта `/metrics` у него нет. Prometheus скрейпит коллектор, а не поды приложения, поэтому `ServiceMonitor` в чарте отсутствует.
+Метрики собираются двумя независимыми путями. Приложение **отправляет** телеметрию по OTLP gRPC в коллектор, который экспонирует её на `:8889`, — и одновременно **отдаёт** те же инструменты в формате Prometheus на `:9100/metrics`. Второй путь не зависит от коллектора: если тот недоступен, метрики приложения продолжают собираться.
+
+Скрейп подов настроен через `kubernetes_sd_configs` в `files/prometheus.yml`, а не через `ServiceMonitor`: чарт `prometheus-community/prometheus` идёт без оператора, поэтому CRD `monitoring.coreos.com/v1` в кластере отсутствует. Поды отбираются по аннотации `prometheus.io/scrape` и меткам `app.kubernetes.io/name` + `app.kubernetes.io/instance`, targets получают метки `namespace`, `pod`, `component` и `node`.
+
+Порт `9100` не входит ни в Service, ни в Ingress — снаружи кластера эндпоинт недоступен. NetworkPolicy обоих компонентов пропускает на него трафик только от подов Prometheus.
 
 Различение сервисов — через ресурсный атрибут `service.name`: `gophprofile-server` и `gophprofile-worker`. Имя пода добавляется в `k8s.pod.name` через `fieldRef`.
 
